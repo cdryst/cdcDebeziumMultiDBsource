@@ -35,6 +35,7 @@ public class DebeziumRoute extends RouteBuilder {
     @Override
     public void configure() throws Exception {
     	
+    	
     	var routeConfig = String.format("""
                 debezium-postgres:dbz-postgres?offsetStorageFileName=%s&databaseHostName=%s&databaseUser=%s&databasePassword=%s&databaseDbname=%s&pluginName=pgoutput&topicPrefix=%s&databasePort=%s&snapshotMode=never&schemaIncludeList=%s&tableIncludeList=%s""",
                 offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList);   	

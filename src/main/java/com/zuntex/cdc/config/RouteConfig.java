@@ -55,6 +55,7 @@ public class RouteConfig {
 
     @Bean 
     public DebeziumRoute debeziumRoute(CdcProcessor cdcProcessor) {
+    	
         return new DebeziumRoute(offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList, cdcProcessor);
     }
 
