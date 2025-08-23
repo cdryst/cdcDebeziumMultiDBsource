@@ -1,8 +1,5 @@
 package com.zuntex.cdc.odoo;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.odoo.CdcParser.BomLine;
@@ -22,15 +19,10 @@ public class OdooService {
 	private String ODOO_BASE_URL;
 	private String DB;
 	private String UID;
-	private String USER;
 	private String TOKEN;
-	private String PASSWORD;
 	private String COMPANY_MANUFACTURA;
 	private String COMPANY_COMERCIAL;
 	
-	private final ObjectMapper mapper = new ObjectMapper();
-    private String sessionId;
-    
     public OdooService(String token, String uid, String db, String odoo_url, String companyManufactura, String companyComercial) {
     	
     	this.TOKEN = token;
@@ -72,42 +64,8 @@ public class OdooService {
 		  "id": "%s"
 		}
         """.formatted(this.DB, this.UID, this.TOKEN, filterValue,requestId);
-       
-        // Conexión HTTP
-        URL url = new URL(this.ODOO_BASE_URL);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setDoOutput(true);
-
-        try (OutputStream os = conn.getOutputStream()) {
-            byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-            os.write(input, 0, input.length);
-        }
-
-        // Leer respuesta
-        StringBuilder response = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String responseLine;
-            while ((responseLine = br.readLine()) != null) {
-                response.append(responseLine.trim());
-            }
-        }
-
-        // Parsear respuesta JSON
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(response.toString());
-
-        if (root.has("id") && root.get("id").asText().equals(requestId)) {
-	        if (root.has("result")) {
-	            JsonNode result = root.get("result");
-	            if (result.isArray() && result.size() > 0) {            	
-	                return result.get(0).get("id").asInt();
-	            }
-	        }
-        }
-        return null; // si no encuentra nada
+        
+        return executeOdooRequest(payload, requestId);
     }
     
     
@@ -141,41 +99,7 @@ public class OdooService {
 		}
         """.formatted(this.DB, this.UID, this.TOKEN, value, requestId);
        
-        // Conexión HTTP
-        URL url = new URL(this.ODOO_BASE_URL);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setDoOutput(true);
-
-        try (OutputStream os = conn.getOutputStream()) {
-            byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-            os.write(input, 0, input.length);
-        }
-
-        // Leer respuesta
-        StringBuilder response = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String responseLine;
-            while ((responseLine = br.readLine()) != null) {
-                response.append(responseLine.trim());
-            }
-        }
-        
-     // Parsear respuesta JSON
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(response.toString());
-
-        if (root.has("id") && root.get("id").asText().equals(requestId)) {
-	        if (root.has("result")) {
-	            JsonNode result = root.get("result");
-	            if (result.isArray() && result.size() > 0) {
-	                return result.get(0).get("id").asInt();
-	            }
-	        }
-        }
-    	return null;    
+        return executeOdooRequest(payload, requestId);   
     }
     
     public Integer searchCategoryThread(String filterValue) throws IOException {
@@ -205,42 +129,7 @@ public class OdooService {
         }
         """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
        
-        // Conexión HTTP
-        URL url = new URL(this.ODOO_BASE_URL);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setDoOutput(true);
-
-        try (OutputStream os = conn.getOutputStream()) {
-            byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-            os.write(input, 0, input.length);
-        }
-
-        // Leer respuesta
-        StringBuilder response = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String responseLine;
-            while ((responseLine = br.readLine()) != null) {
-                response.append(responseLine.trim());
-            }
-        }
-
-        // Parsear respuesta JSON
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(response.toString());
-        
-        if (root.has("id") && root.get("id").asText().equals(requestId)) {
-        	
-	        if (root.has("result")) {
-	            JsonNode result = root.get("result");
-	            if (result.isArray() && result.size() > 0) {
-	                return result.get(0).get("id").asInt();
-	            }
-	        }
-        }
-        return null; // si no encuentra nada
+        return executeOdooRequest(payload, requestId);
     }
     
     public Integer searchSupplier(String filterValue) throws IOException {
@@ -275,43 +164,8 @@ public class OdooService {
 		  "id": "%s"
 		}
         """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
-       
-        // Conexión HTTP
-        URL url = new URL(this.ODOO_BASE_URL);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setDoOutput(true);
-
-        try (OutputStream os = conn.getOutputStream()) {
-            byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-            os.write(input, 0, input.length);
-        }
-
-        // Leer respuesta
-        StringBuilder response = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String responseLine;
-            while ((responseLine = br.readLine()) != null) {
-                response.append(responseLine.trim());
-            }
-        }
-
-        // Parsear respuesta JSON
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(response.toString());
         
-        if (root.has("id") && root.get("id").asText().equals(requestId)) {
-        	
-	        if (root.has("result")) {
-	            JsonNode result = root.get("result");
-	            if (result.isArray() && result.size() > 0) {
-	                return result.get(0).get("id").asInt();
-	            }
-	        }
-        }
-        return null; // si no encuentra nada
+        return executeOdooRequest(payload, requestId);
     }
     
 public Integer newProveedor(String name) throws Exception {
@@ -344,41 +198,7 @@ public Integer newProveedor(String name) throws Exception {
 		}
         """.formatted(this.DB, this.UID, this.TOKEN, name, requestId);
        
-        // Conexión HTTP
-        URL url = new URL(this.ODOO_BASE_URL);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setDoOutput(true);
-
-        try (OutputStream os = conn.getOutputStream()) {
-            byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-            os.write(input, 0, input.length);
-        }
-
-        // Leer respuesta
-        StringBuilder response = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String responseLine;
-            while ((responseLine = br.readLine()) != null) {
-                response.append(responseLine.trim());
-            }
-        }
-        
-     // Parsear respuesta JSON
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(response.toString());
-
-        if (root.has("id") && root.get("id").asText().equals(requestId)) {
-	        if (root.has("result")) {
-	            JsonNode result = root.get("result");
-	            if (result.isArray() && result.size() > 0) {
-	                return result.get(0).get("id").asInt();
-	            }
-	        }
-        }
-    	return null;    
+        return executeOdooRequest(payload, requestId); 
 }
 
 public Integer newMaterialHilo(String name, Integer idUnidadMedida, Integer idCategoria, String codigo, String idCompanyManufactura, Integer idProveedor) throws Exception {
@@ -423,43 +243,7 @@ public Integer newMaterialHilo(String name, Integer idUnidadMedida, Integer idCa
 	}
     """.formatted(this.DB, this.UID, this.TOKEN, name, idUnidadMedida, idCategoria, codigo, idCompanyManufactura, idProveedor ,requestId);
     
-    System.err.println(payload);
-   
-    // Conexión HTTP
-    URL url = new URL(this.ODOO_BASE_URL);
-    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-    conn.setRequestMethod("POST");
-    conn.setRequestProperty("Content-Type", "application/json");
-    conn.setDoOutput(true);
-
-    try (OutputStream os = conn.getOutputStream()) {
-        byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-        os.write(input, 0, input.length);
-    }
-
-    // Leer respuesta
-    StringBuilder response = new StringBuilder();
-    try (BufferedReader br = new BufferedReader(
-            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-        String responseLine;
-        while ((responseLine = br.readLine()) != null) {
-            response.append(responseLine.trim());
-        }
-    }
-    
- // Parsear respuesta JSON
-    ObjectMapper mapper = new ObjectMapper();
-    JsonNode root = mapper.readTree(response.toString());
-
-    if (root.has("id") && root.get("id").asText().equals(requestId)) {
-        if (root.has("result")) {
-            JsonNode result = root.get("result");
-            if (result.isArray() && result.size() > 0) {
-                return result.get(0).get("id").asInt();
-            }
-        }
-    }
-	return null;    
+    return executeOdooRequest(payload, requestId); 
 }
 
 public Integer searchUnidadMedida(String filterValue) throws IOException {
@@ -494,42 +278,7 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
 	}
     """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
    
-    // Conexión HTTP
-    URL url = new URL(this.ODOO_BASE_URL);
-    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-    conn.setRequestMethod("POST");
-    conn.setRequestProperty("Content-Type", "application/json");
-    conn.setDoOutput(true);
-
-    try (OutputStream os = conn.getOutputStream()) {
-        byte[] input = payload.getBytes(StandardCharsets.UTF_8);
-        os.write(input, 0, input.length);
-    }
-
-    // Leer respuesta
-    StringBuilder response = new StringBuilder();
-    try (BufferedReader br = new BufferedReader(
-            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-        String responseLine;
-        while ((responseLine = br.readLine()) != null) {
-            response.append(responseLine.trim());
-        }
-    }
-
-    // Parsear respuesta JSON
-    ObjectMapper mapper = new ObjectMapper();
-    JsonNode root = mapper.readTree(response.toString());
-    
-    if (root.has("id") && root.get("id").asText().equals(requestId)) {
-    	
-        if (root.has("result")) {
-            JsonNode result = root.get("result");
-            if (result.isArray() && result.size() > 0) {
-                return result.get(0).get("id").asInt();
-            }
-        }
-    }
-    return null; // si no encuentra nada
+    return executeOdooRequest(payload, requestId);
 }
     
     public void bomHeader(String input) {
@@ -551,7 +300,11 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
                         try {
                         	idMaterialOdoo = this.searchMaterialByCode(line.code);
                         	if(idMaterialOdoo != null) {
+                        		idProveedor = this.searchSupplier(line.proveedor);
+                        		idCategoriaHilo = this.searchCategoryThread(line.masterId); 
                         		System.out.println("Material Existe: "+idMaterialOdoo);
+                        		System.out.println("Id Proveedor:"+idProveedor);
+                        		System.out.println("Id Categoria:"+idCategoriaHilo);
                         	}
                         	else {
                         		
@@ -599,5 +352,43 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
     	}
     	
     }
+    
+    private Integer executeOdooRequest(String payload, String requestId) throws IOException {
+        // Conexión HTTP
+        URL url = new URL(this.ODOO_BASE_URL);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setDoOutput(true);
+
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(payload.getBytes(StandardCharsets.UTF_8));
+        }
+
+        // Leer respuesta
+        StringBuilder response = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String responseLine;
+            while ((responseLine = br.readLine()) != null) {
+                response.append(responseLine.trim());
+            }
+        }
+
+        // Parsear respuesta JSON
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode root = mapper.readTree(response.toString());
+
+        if (root.has("id") && root.get("id").asText().equals(requestId)) {
+            if (root.has("result")) {
+                JsonNode result = root.get("result");
+                if (result.isArray() && result.size() > 0) {
+                    return result.get(0).get("id").asInt();
+                }
+            }
+        }
+        return null;
+    }
+
 
 }
