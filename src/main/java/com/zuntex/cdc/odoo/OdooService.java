@@ -280,8 +280,162 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
    
     return executeOdooRequest(payload, requestId);
 }
+
+public Integer searchVariantMaterialId(String filterValue) throws IOException {
+    // Construir payload JSON
+	String requestId = UUID.randomUUID().toString();
+	
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "product.attribute",
+	      "search_read",
+	      [
+	        [
+	          ["name", "ilike", "%s"]
+	        ]
+	      ],
+	      {"fields": ["id", "name"], "limit": 1}
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
+   
+    return executeOdooRequest(payload, requestId);
+}
+
+public Integer searchIdValueVariant(String filterValue, String idVariant) throws IOException {
+    // Construir payload JSON
+	String requestId = UUID.randomUUID().toString();
+	
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "product.attribute.value",
+	      "search_read",
+	      [
+	        [
+	          ["name", "=", "%s"],
+	          ["attribute_id", "=", %s]
+	        ]
+	      ],
+	      {"fields": ["id", "name"], "limit": 1}
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, filterValue, idVariant ,requestId);
+   
+    return executeOdooRequest(payload, requestId);
+}
+
+public Integer newVariantMaterial(String name, String idAttribute) throws Exception {
+	
+	String requestId = UUID.randomUUID().toString();
+	
+	// Construir payload JSON
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "product.attribute.value",
+	      "create",
+	      [
+	        {
+	          "name": "%s",
+	          "attribute_id": %s
+	        }
+	      ]
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, name, idAttribute ,requestId);
+   
+    return executeOdooRequest(payload, requestId); 
+}
+
+public Integer newProductoTerminado(String name, String idAttSize, String arraySize, String idAttColor, String arrayColor) throws Exception {
+	
+	String requestId = UUID.randomUUID().toString();
+	
+	// Construir payload JSON
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "product.template",
+	      "create",
+	      [
+	        {
+	          "name": "%s",
+	          "type": "consu",
+	          "categ_id": 5,
+	          "uom_id": 1,
+	          "attribute_line_ids": [
+	            [
+	              0,
+	              0,
+	              {
+	                "attribute_id": %s,
+	                "value_ids": [[6, 0, %s]]
+	              }
+	            ],
+	            [
+	              0,
+	              0,
+	              {
+	                "attribute_id": %s,
+	                "value_ids": [[6, 0, %s]]
+	              }
+	            ]
+	          ]
+	        }
+	      ]
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, name, idAttSize, arraySize, idAttColor, arrayColor ,requestId);
+   
+    System.err.println(payload);
     
-    public void bomHeader(String input) {
+    //return 0;
+    return executeOdooRequest(payload, requestId); 
+}
+    
+public void bomHeader(String input) {
     	
     	RootPayload root = CdcParser.parsePayload(input);
  
@@ -290,40 +444,77 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
     	Integer idMaterialOdoo = 0;
     	Integer idCategoriaHilo = 0;
     	Integer idProveedor = 0;
+    	
+    	Integer idVarianteSize = 0;
+    	Integer idVarianteColor = 0;
+    	
+    	Integer idAtributeSize = 0;
+    	Integer idAtributeColor = 0;
+    	
+    	List<Integer> idsSize = new ArrayList<>();
+		List<Integer> idsColor = new ArrayList<>();
+		try {
+			idAtributeSize = this.searchVariantMaterialId("size");
+			idAtributeColor = this.searchVariantMaterialId("color");
+		}catch(Exception e) {
+			e.printStackTrace();
+		}
     	    	
     	for (ColorVariant cv : root.cdcJson.style.colors) {
+    		
+    		idVarianteSize = 0;
+    		idVarianteColor = 0;    		
+    		
+    		try {
+	    		
+	    		
+	    		idVarianteSize = this.searchIdValueVariant(cv.size, idAtributeSize.toString());
+	    		idVarianteColor = this.searchIdValueVariant(cv.color, idAtributeColor.toString());
+	    		
+	    		if(idVarianteSize == null || idVarianteSize.intValue() == 0) {
+	    			idVarianteSize = this.newVariantMaterial(cv.size, idAtributeSize.toString());
+	    		}
+	    		if(idVarianteColor == null || idVarianteColor.intValue() == 0) {
+	    			idVarianteColor = this.newVariantMaterial(cv.color,idAtributeColor.toString());
+	    		}
+	    		
+	    		idsSize.add(idVarianteSize);
+	    		idsColor.add(idVarianteColor);
+	    		
+    		}catch(Exception ex) {
+    			ex.printStackTrace();
+    		}
     		    		
     		if (cv.bom != null && cv.bom.type != null && cv.bom.type.name.toString().equals("THREAD")) {
     			if (cv.bom.type.lines != null) {
                     for (BomLine line : cv.bom.type.lines) {
+                    	
+                    	unidadMedida = 0;
+                    	idMaterialOdoo = 0;
+                    	idCategoriaHilo = 0;
+                    	idProveedor = 0;
                         
                         try {
                         	idMaterialOdoo = this.searchMaterialByCode(line.code);
-                        	if(idMaterialOdoo != null) {
+                        	if(idMaterialOdoo != null && idMaterialOdoo.intValue() > 0 ) {
+                        		// registro existente
+                        		
                         		idProveedor = this.searchSupplier(line.proveedor);
                         		idCategoriaHilo = this.searchCategoryThread(line.masterId); 
-                        		System.out.println("Material Existe: "+idMaterialOdoo);
-                        		System.out.println("Id Proveedor:"+idProveedor);
-                        		System.out.println("Id Categoria:"+idCategoriaHilo);
+
                         	}
                         	else {
-                        		
+                        		// registro nuevo
                         		idCategoriaHilo = this.searchCategoryThread(line.masterId);                        		
-                        		if(idCategoriaHilo == null) {
-                        			try {
-										idCategoriaHilo = this.newCategoryThread(line.masterId);										
-									} catch (Exception e) {
-										e.printStackTrace();
-									}
+                        		if(idCategoriaHilo == null || idCategoriaHilo.intValue() == 0) {
+                        			
+										idCategoriaHilo = this.newCategoryThread(line.masterId);
                         		}
                         		
                         		idProveedor = this.searchSupplier(line.proveedor);
-                        		if(idProveedor == null) {
-                        			try {
-										idProveedor = this.newProveedor(line.proveedor);
-									} catch (Exception e) {										
-										e.printStackTrace();
-									}
+                        		if(idProveedor == null || idProveedor.intValue() == 0) {
+                        			
+									idProveedor = this.newProveedor(line.proveedor);
                         		}
                         		
                         		unidadMedida = this.searchUnidadMedida(line.measure);
@@ -331,29 +522,33 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
                         		idMaterialOdoo = this.newMaterialHilo(line.description, unidadMedida, idCategoriaHilo, line.code, this.COMPANY_MANUFACTURA, idProveedor);
                         		
                         	}
-                        	
-                        	
-							
-						} catch (IOException e) {
-							// TODO Auto-generated catch block
-							e.printStackTrace();
-						} catch (Exception e) {
-							// TODO Auto-generated catch block
+						} catch (Exception e) {							
 							e.printStackTrace();
 						}
                         
                     }
                 }
-    		}
-    		unidadMedida = 0;
-        	idMaterialOdoo = 0;
-        	idCategoriaHilo = 0;
-        	idProveedor = 0;
+    		}    		
+    		// codigo iteracion por cada color
+    		
+    		
+    		
+    		
+    		//******************************//
     	}
-    	
-    }
-    
-    private Integer executeOdooRequest(String payload, String requestId) throws IOException {
+		
+		try {
+		this.newProductoTerminado(root.cdcJson.customer.name+" "+root.cdcJson.style.name, 
+								  idAtributeSize.toString(), 
+								  idsSize.toString(), 
+								  idAtributeColor.toString(), 
+								  idsColor.toString());    
+		}catch(Exception e) {
+			e.printStackTrace();
+		}
+}
+
+private Integer executeOdooRequest(String payload, String requestId) throws IOException {
         // Conexión HTTP
         URL url = new URL(this.ODOO_BASE_URL);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();

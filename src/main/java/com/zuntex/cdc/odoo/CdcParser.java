@@ -361,6 +361,7 @@ public class CdcParser {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ColorVariant {
         public String color;
+        public String size;
         public Bom bom;
     }
 
