@@ -2,11 +2,14 @@ package com.zuntex.cdc.odoo;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zuntex.cdc.odoo.BomStructure.LMItem;
+import com.zuntex.cdc.odoo.BomStructure.Line;
 import com.zuntex.cdc.odoo.CdcParser.BomLine;
 import com.zuntex.cdc.odoo.CdcParser.ColorVariant;
 import com.zuntex.cdc.odoo.CdcParser.RootPayload;
 
 import java.io.*;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -431,15 +434,89 @@ public Integer newProductoTerminado(String name, String idAttSize, String arrayS
    
     System.err.println(payload);
     
+    return 0;
+    //return executeOdooRequest(payload, requestId); 
+}
+
+public String searchIdProductVariant(String idProductTemplate, String idSize, String idColor) throws IOException {
+    // Construir payload JSON
+	String requestId = UUID.randomUUID().toString();
+	
+	
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "product.template.attribute.value",
+	      "search_read",
+	      [
+	        [
+	          ["product_tmpl_id", "=", %s],
+	          ["product_attribute_value_id", "in", [%s, %s]] 
+	        ]
+	      ],
+	      {
+	        "fields": ["id", "product_attribute_value_id"]
+	      }
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, idProductTemplate, idSize, idColor,requestId);
+    
+    //System.out.println(payload);
+   
     //return 0;
-    return executeOdooRequest(payload, requestId); 
+    return executeOdooRequestGetResult(payload, requestId);
+}
+
+public Integer searchIdProductoTerminadoVariante(String idSize, String idColor) throws IOException {
+    // Construir payload JSON
+	String requestId = UUID.randomUUID().toString();
+	
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "product.product",
+	      "search_read",
+	      [
+	        [
+	          ["product_template_attribute_value_ids", "in", [%s]],
+	          ["product_template_attribute_value_ids", "in", [%s]]
+	        ]
+	      ],
+	      {
+	        "fields": ["id", "partner_ref"],
+	        "limit": 1
+	      }
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, idSize, idColor ,requestId);
+   
+    return executeOdooRequest(payload, requestId);
 }
     
 public void bomHeader(String input) {
     	
     	RootPayload root = CdcParser.parsePayload(input);
  
-    	// product.category id = 5 = Producto Terminado
     	Integer unidadMedida = 0;
     	Integer idMaterialOdoo = 0;
     	Integer idCategoriaHilo = 0;
@@ -453,6 +530,12 @@ public void bomHeader(String input) {
     	
     	List<Integer> idsSize = new ArrayList<>();
 		List<Integer> idsColor = new ArrayList<>();
+		
+	
+		BomStructure bomStruct = new BomStructure();
+		List<LMItem> lmList = new ArrayList<>();
+		
+		
 		try {
 			idAtributeSize = this.searchVariantMaterialId("size");
 			idAtributeColor = this.searchVariantMaterialId("color");
@@ -463,8 +546,8 @@ public void bomHeader(String input) {
     	for (ColorVariant cv : root.cdcJson.style.colors) {
     		
     		idVarianteSize = 0;
-    		idVarianteColor = 0;    		
-    		
+    		idVarianteColor = 0;    	
+    	
     		try {
 	    		
 	    		
@@ -480,6 +563,7 @@ public void bomHeader(String input) {
 	    		
 	    		idsSize.add(idVarianteSize);
 	    		idsColor.add(idVarianteColor);
+
 	    		
     		}catch(Exception ex) {
     			ex.printStackTrace();
@@ -522,30 +606,70 @@ public void bomHeader(String input) {
                         		idMaterialOdoo = this.newMaterialHilo(line.description, unidadMedida, idCategoriaHilo, line.code, this.COMPANY_MANUFACTURA, idProveedor);
                         		
                         	}
+                        	
+                     
+                        	LMItem item = new LMItem();
+                    		item.setIdSize(idVarianteSize.toString());
+                    		item.setIdColor(idVarianteColor.toString());
+                    		
+                    		Line linea = new Line();
+                    		linea.setIdMaterial(idMaterialOdoo.toString());
+                    		linea.setQty(line.qty);
+                    		
+                    		item.setLines(List.of(linea));
+                    		
+                    		lmList.add(item);
+                        	
 						} catch (Exception e) {							
 							e.printStackTrace();
 						}
                         
                     }
                 }
-    		}    		
-    		// codigo iteracion por cada color
+    		}
     		
-    		
-    		
-    		
-    		//******************************//
+    		bomStruct.setLM(lmList);
     	}
 		
 		try {
-		this.newProductoTerminado(root.cdcJson.customer.name+" "+root.cdcJson.style.name, 
-								  idAtributeSize.toString(), 
-								  idsSize.toString(), 
-								  idAtributeColor.toString(), 
-								  idsColor.toString());    
+			/*
+			Integer idProductTemplate = this.newProductoTerminado(root.cdcJson.customer.name+" "+root.cdcJson.style.name, 
+									  idAtributeSize.toString(), 
+									  idsSize.toString(), 
+									  idAtributeColor.toString(), 
+									  idsColor.toString());
+			*/
+			Integer idProductTemplate = 105562;
+			
+			// Serializar
+			
+		this.iterateBomStructure(idProductTemplate, bomStruct);
+		
 		}catch(Exception e) {
 			e.printStackTrace();
 		}
+}
+
+public void iterateBomStructure(Integer idProductTemplate, BomStructure bom) throws Exception {
+    if (bom.getLM() == null) return;
+
+    for (BomStructure.LMItem lmItem : bom.getLM()) {
+        System.out.println("idColor: " + lmItem.getIdColor());
+        System.out.println("idSize: " + lmItem.getIdSize());
+        
+        String result = this.searchIdProductVariant(idProductTemplate.toString(), lmItem.getIdSize() , lmItem.getIdColor());
+		String[] ids = getIdsProductVariant(result);
+		Integer idProductTerminadoVariant = this.searchIdProductoTerminadoVariante(ids[0],ids[1]);
+		System.out.println(idProductTerminadoVariant);
+
+        if (lmItem.getLines() != null) {
+            for (BomStructure.Line line : lmItem.getLines()) {
+                System.out.println("  idMaterial: " + line.getIdMaterial());
+                System.out.println("  qty: " + line.getQty());
+            }
+        }
+        System.out.println("-----");
+    }
 }
 
 private Integer executeOdooRequest(String payload, String requestId) throws IOException {
@@ -585,5 +709,72 @@ private Integer executeOdooRequest(String payload, String requestId) throws IOEx
         return null;
     }
 
+private String executeOdooRequestGetResult(String payload, String requestId) throws IOException {
+    // Conexión HTTP
+    URL url = new URL(this.ODOO_BASE_URL);
+    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+    conn.setRequestMethod("POST");
+    conn.setRequestProperty("Content-Type", "application/json");
+    conn.setDoOutput(true);
+
+    try (OutputStream os = conn.getOutputStream()) {
+        os.write(payload.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // Leer respuesta
+    StringBuilder response = new StringBuilder();
+    try (BufferedReader br = new BufferedReader(
+            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+        String responseLine;
+        while ((responseLine = br.readLine()) != null) {
+            response.append(responseLine.trim());
+        }
+    }catch(Exception e) {
+    	e.printStackTrace();
+    }
+
+    // Parsear respuesta JSON
+    ObjectMapper mapper = new ObjectMapper();
+    JsonNode root = mapper.readTree(response.toString());
+    
+    //System.out.println(root.toString());
+
+    if (root.has("id") && root.get("id").asText().equals(requestId)) {
+        if (root.has("result")) {
+            return root.toString();
+        }
+    }
+    return null;
+}
+
+public static String[] getIdsProductVariant(String jsonString) throws IOException {
+    ObjectMapper mapper = new ObjectMapper();
+    JsonNode root = mapper.readTree(jsonString);
+
+    List<String> ids = new ArrayList<>();
+
+    JsonNode resultArray = root.path("result");
+    if (resultArray.isArray()) {
+        for (JsonNode item : resultArray) {
+            JsonNode idNode = item.path("id");
+            if (!idNode.isMissingNode()) {
+                ids.add(idNode.asText());  // Guardamos como String
+            }
+        }
+    }
+
+    return ids.toArray(new String[0]);  // Convertimos la lista a arreglo de String
+}
+
+public static String buildBomLine(int productId, BigDecimal productQty) {
+    return "[\n" +
+            "  0,\n" +
+            "  0,\n" +
+            "  {\n" +
+            "    \"product_id\": " + productId + ",\n" +
+            "    \"product_qty\": " + productQty + "\n" +
+            "  }\n" +
+            "]";
+}
 
 }
