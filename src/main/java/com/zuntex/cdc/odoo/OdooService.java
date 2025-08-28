@@ -56,7 +56,8 @@ public class OdooService {
 		      "search_read", 
 		      [
 		        [
-		          ["default_code", "=", "%s"]
+		          ["default_code", "=", "%s"],
+		          ["company_id", "=", %s]
 		        ]
 		      ],
 		      {
@@ -66,7 +67,7 @@ public class OdooService {
 		  },
 		  "id": "%s"
 		}
-        """.formatted(this.DB, this.UID, this.TOKEN, filterValue,requestId);
+        """.formatted(this.DB, this.UID, this.TOKEN, filterValue, this.COMPANY_MANUFACTURA,requestId);
         
         return executeOdooRequest(payload, requestId);
     }
@@ -93,14 +94,15 @@ public class OdooService {
 		      [
 		        {
 		          "name": "%s",
-		          "parent_id": 4
+		          "parent_id": 4,
+		          "company_id": %s
 		        }
 		      ]
 		    ]
 		  },
 		  "id": "%s"
 		}
-        """.formatted(this.DB, this.UID, this.TOKEN, value, requestId);
+        """.formatted(this.DB, this.UID, this.TOKEN, value, this.COMPANY_MANUFACTURA ,requestId);
        
         return executeOdooRequest(payload, requestId);   
     }
@@ -123,14 +125,17 @@ public class OdooService {
                     "product.category",
                     "search_read",
                     [
-                        [["name", "ilike", "%s"]]
+                        [
+        		                ["name", "ilike", "%s"],
+        		                ["company_id", "=", %s]
+        		        ]
                     ],
                     { "fields": ["id", "name"], "limit": 1 }
                 ]
             },
             "id": "%s"
         }
-        """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
+        """.formatted(this.DB, this.UID, this.TOKEN, filterValue, this.COMPANY_MANUFACTURA ,requestId);
        
         return executeOdooRequest(payload, requestId);
     }
@@ -155,7 +160,8 @@ public class OdooService {
 		      [
 		        [
 		          ["supplier_rank", ">", 0],
-		          ["name", "ilike", "%s"]
+		          ["name", "ilike", "%s"],
+		          ["company_id", "=", %s]
 		        ]
 		      ],
 		      {
@@ -166,7 +172,7 @@ public class OdooService {
 		  },
 		  "id": "%s"
 		}
-        """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
+        """.formatted(this.DB, this.UID, this.TOKEN, filterValue, this.COMPANY_MANUFACTURA ,requestId);
         
         return executeOdooRequest(payload, requestId);
     }
@@ -192,14 +198,15 @@ public Integer newProveedor(String name) throws Exception {
 		      [
 		        {
 		          "name": "%s",
-		          "supplier_rank": 1
+		          "supplier_rank": 1,
+		          "company_id": %s
 		        }
 		      ]
 		    ]
 		  },
 		  "id": "%s"
 		}
-        """.formatted(this.DB, this.UID, this.TOKEN, name, requestId);
+        """.formatted(this.DB, this.UID, this.TOKEN, name, this.COMPANY_MANUFACTURA ,requestId);
        
         return executeOdooRequest(payload, requestId); 
 }
@@ -268,7 +275,8 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
 	      "search_read",                              
 	      [
 	        [
-	          ["name", "ilike", "%s"]             
+	          ["name", "ilike", "%s"],
+	          ["company_id", "=", %s]             
 	        ]
 	      ],
 	      {
@@ -279,7 +287,7 @@ public Integer searchUnidadMedida(String filterValue) throws IOException {
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, filterValue, requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, filterValue, this.COMPANY_MANUFACTURA ,requestId);
    
     return executeOdooRequest(payload, requestId);
 }
@@ -344,7 +352,7 @@ public Integer searchIdValueVariant(String filterValue, String idVariant) throws
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, filterValue, idVariant ,requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, filterValue, idVariant , requestId);
    
     return executeOdooRequest(payload, requestId);
 }
@@ -377,7 +385,7 @@ public Integer newVariantMaterial(String name, String idAttribute) throws Except
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, name, idAttribute ,requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, name, idAttribute, requestId);
    
     return executeOdooRequest(payload, requestId); 
 }
@@ -406,6 +414,7 @@ public Integer newProductoTerminado(String name, String idAttSize, String arrayS
 	          "type": "consu",
 	          "categ_id": 5,
 	          "uom_id": 1,
+	          "company_id": %s,
 	          "attribute_line_ids": [
 	            [
 	              0,
@@ -430,7 +439,7 @@ public Integer newProductoTerminado(String name, String idAttSize, String arrayS
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, name, idAttSize, arraySize, idAttColor, arrayColor ,requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, name, this.COMPANY_MANUFACTURA ,idAttSize, arraySize, idAttColor, arrayColor ,requestId);
    
     //System.err.println(payload);
     
@@ -459,7 +468,7 @@ public String searchIdProductVariant(String idProductTemplate, String idSize, St
 	      [
 	        [
 	          ["product_tmpl_id", "=", %s],
-	          ["product_attribute_value_id", "in", [%s, %s]] 
+	          ["product_attribute_value_id", "in", [%s, %s]]
 	        ]
 	      ],
 	      {
@@ -469,7 +478,7 @@ public String searchIdProductVariant(String idProductTemplate, String idSize, St
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, idProductTemplate, idSize, idColor,requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, idProductTemplate, idSize, idColor, requestId);
     
     //System.out.println(payload);
    
@@ -497,7 +506,8 @@ public Integer searchIdProductoTerminadoVariante(String idSize, String idColor) 
 	      [
 	        [
 	          ["product_template_attribute_value_ids", "in", [%s]],
-	          ["product_template_attribute_value_ids", "in", [%s]]
+	          ["product_template_attribute_value_ids", "in", [%s]],
+	          ["company_id", "=", %s]
 	        ]
 	      ],
 	      {
@@ -508,7 +518,7 @@ public Integer searchIdProductoTerminadoVariante(String idSize, String idColor) 
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, idSize, idColor ,requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, idSize, idColor, this.COMPANY_MANUFACTURA ,requestId);
    
     return executeOdooRequest(payload, requestId);
 }
@@ -536,15 +546,15 @@ public Integer newBOM(String idProduct, String idProductTempl, String lineBOM) t
 	          "product_id": %s,
 	          "product_tmpl_id": %s,
 	          "product_qty": 1.0,
-	          "bom_line_ids": %s
-	          
+	          "bom_line_ids": %s,
+	          "company_id": %s
 	        }
 	      ]
 	    ]
 	  },
 	  "id": "%s"
 	}
-    """.formatted(this.DB, this.UID, this.TOKEN, idProduct, idProductTempl, lineBOM, requestId);
+    """.formatted(this.DB, this.UID, this.TOKEN, idProduct, idProductTempl, lineBOM, this.COMPANY_MANUFACTURA ,requestId);
    
     //System.err.println(payload);
     
