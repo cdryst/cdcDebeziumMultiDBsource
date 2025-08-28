@@ -52,7 +52,7 @@ public class OdooService {
 		      "%s", 
 		       %s, 
 		      "%s", 
-		      "product.template", 
+		      "product.product", 
 		      "search_read", 
 		      [
 		        [
@@ -432,10 +432,10 @@ public Integer newProductoTerminado(String name, String idAttSize, String arrayS
 	}
     """.formatted(this.DB, this.UID, this.TOKEN, name, idAttSize, arraySize, idAttColor, arrayColor ,requestId);
    
-    System.err.println(payload);
+    //System.err.println(payload);
     
-    return 0;
-    //return executeOdooRequest(payload, requestId); 
+   // return 0;
+    return executeOdooRequest(payload, requestId); 
 }
 
 public String searchIdProductVariant(String idProductTemplate, String idSize, String idColor) throws IOException {
@@ -512,6 +512,45 @@ public Integer searchIdProductoTerminadoVariante(String idSize, String idColor) 
    
     return executeOdooRequest(payload, requestId);
 }
+
+public Integer newBOM(String idProduct, String idProductTempl, String lineBOM) throws Exception {
+	
+	String requestId = UUID.randomUUID().toString();
+	
+	// Construir payload JSON
+    String payload = """
+    {
+	  "jsonrpc": "2.0",
+	  "method": "call",
+	  "params": {
+	    "service": "object",
+	    "method": "execute_kw",
+	    "args": [
+	      "%s",
+	       %s,
+	      "%s",
+	      "mrp.bom",
+	      "create",
+	      [
+	        {
+	          "product_id": %s,
+	          "product_tmpl_id": %s,
+	          "product_qty": 1.0,
+	          "bom_line_ids": %s
+	          
+	        }
+	      ]
+	    ]
+	  },
+	  "id": "%s"
+	}
+    """.formatted(this.DB, this.UID, this.TOKEN, idProduct, idProductTempl, lineBOM, requestId);
+   
+    //System.err.println(payload);
+    
+    //return 0;
+    return executeOdooRequest(payload, requestId); 
+}
     
 public void bomHeader(String input) {
     	
@@ -534,7 +573,8 @@ public void bomHeader(String input) {
 	
 		BomStructure bomStruct = new BomStructure();
 		List<LMItem> lmList = new ArrayList<>();
-		
+		List<Line> lineasBOM = new ArrayList<>();
+		LMItem item = new LMItem();
 		
 		try {
 			idAtributeSize = this.searchVariantMaterialId("size");
@@ -546,7 +586,8 @@ public void bomHeader(String input) {
     	for (ColorVariant cv : root.cdcJson.style.colors) {
     		
     		idVarianteSize = 0;
-    		idVarianteColor = 0;    	
+    		idVarianteColor = 0;
+    		lineasBOM = new ArrayList<>();
     	
     		try {
 	    		
@@ -563,7 +604,10 @@ public void bomHeader(String input) {
 	    		
 	    		idsSize.add(idVarianteSize);
 	    		idsColor.add(idVarianteColor);
-
+	    		
+	    		item = new LMItem();
+        		item.setIdSize(idVarianteSize.toString());
+        		item.setIdColor(idVarianteColor.toString());
 	    		
     		}catch(Exception ex) {
     			ex.printStackTrace();
@@ -606,19 +650,14 @@ public void bomHeader(String input) {
                         		idMaterialOdoo = this.newMaterialHilo(line.description, unidadMedida, idCategoriaHilo, line.code, this.COMPANY_MANUFACTURA, idProveedor);
                         		
                         	}
-                        	
-                     
-                        	LMItem item = new LMItem();
-                    		item.setIdSize(idVarianteSize.toString());
-                    		item.setIdColor(idVarianteColor.toString());
-                    		
+                        	                    		
                     		Line linea = new Line();
                     		linea.setIdMaterial(idMaterialOdoo.toString());
                     		linea.setQty(line.qty);
                     		
-                    		item.setLines(List.of(linea));
+                    		lineasBOM.add(linea);
                     		
-                    		lmList.add(item);
+                    		
                         	
 						} catch (Exception e) {							
 							e.printStackTrace();
@@ -628,18 +667,22 @@ public void bomHeader(String input) {
                 }
     		}
     		
+    		item.setLines(lineasBOM);
+    		
+    		lmList.add(item);
+    		
     		bomStruct.setLM(lmList);
     	}
 		
 		try {
-			/*
+			
 			Integer idProductTemplate = this.newProductoTerminado(root.cdcJson.customer.name+" "+root.cdcJson.style.name, 
 									  idAtributeSize.toString(), 
 									  idsSize.toString(), 
 									  idAtributeColor.toString(), 
 									  idsColor.toString());
-			*/
-			Integer idProductTemplate = 105562;
+			
+			//Integer idProductTemplate = 105562;
 			
 			// Serializar
 			
@@ -652,23 +695,40 @@ public void bomHeader(String input) {
 
 public void iterateBomStructure(Integer idProductTemplate, BomStructure bom) throws Exception {
     if (bom.getLM() == null) return;
+    
+    // Serializar a JSON
+    //ObjectMapper mapper = new ObjectMapper();
+    //String json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(bom);
+    //System.out.println(json);
 
     for (BomStructure.LMItem lmItem : bom.getLM()) {
-        System.out.println("idColor: " + lmItem.getIdColor());
-        System.out.println("idSize: " + lmItem.getIdSize());
+    	
+    	StringBuilder sb = new StringBuilder();
+    	sb.append("[\n");
+    	
+        //System.out.println("idColor: " + lmItem.getIdColor());
+        //System.out.println("idSize: " + lmItem.getIdSize());
         
         String result = this.searchIdProductVariant(idProductTemplate.toString(), lmItem.getIdSize() , lmItem.getIdColor());
 		String[] ids = getIdsProductVariant(result);
 		Integer idProductTerminadoVariant = this.searchIdProductoTerminadoVariante(ids[0],ids[1]);
-		System.out.println(idProductTerminadoVariant);
+		//System.out.println(idProductTerminadoVariant);
 
         if (lmItem.getLines() != null) {
+        	int i = 0;
             for (BomStructure.Line line : lmItem.getLines()) {
-                System.out.println("  idMaterial: " + line.getIdMaterial());
-                System.out.println("  qty: " + line.getQty());
+                //System.out.println("  idMaterial: " + line.getIdMaterial());
+                //System.out.println("  qty: " + line.getQty());
+                sb.append(buildBomLine(line.getIdMaterial(), line.getQty()));
+                if(i < lmItem.getLines().size() -1)
+                	sb.append(",\n");
+                i++;
             }
+            
+            sb.append("\n]");
         }
-        System.out.println("-----");
+        this.newBOM(idProductTerminadoVariant.toString(), idProductTemplate.toString(), sb.toString());
+        
     }
 }
 
@@ -701,8 +761,14 @@ private Integer executeOdooRequest(String payload, String requestId) throws IOEx
         if (root.has("id") && root.get("id").asText().equals(requestId)) {
             if (root.has("result")) {
                 JsonNode result = root.get("result");
-                if (result.isArray() && result.size() > 0) {
+                if (result.isArray() && result.size() > 0 ) {
+                	System.out.println("BODY: \n"+payload+"RESULT: \n"+root.toPrettyString());
                     return result.get(0).get("id").asInt();
+                }else {
+                	if((result != null && result.toString() != "" )) {
+                		System.out.println("BODY: \n"+payload+"RESULT: \n"+root.toPrettyString());
+                		return result.asInt();
+                	}
                 }
             }
         }
@@ -720,7 +786,7 @@ private String executeOdooRequestGetResult(String payload, String requestId) thr
     try (OutputStream os = conn.getOutputStream()) {
         os.write(payload.getBytes(StandardCharsets.UTF_8));
     }
-
+    
     // Leer respuesta
     StringBuilder response = new StringBuilder();
     try (BufferedReader br = new BufferedReader(
@@ -741,6 +807,7 @@ private String executeOdooRequestGetResult(String payload, String requestId) thr
 
     if (root.has("id") && root.get("id").asText().equals(requestId)) {
         if (root.has("result")) {
+        	System.out.println("BODY: \n"+payload+"RESULT: \n"+root.toPrettyString());
             return root.toString();
         }
     }
@@ -766,7 +833,7 @@ public static String[] getIdsProductVariant(String jsonString) throws IOExceptio
     return ids.toArray(new String[0]);  // Convertimos la lista a arreglo de String
 }
 
-public static String buildBomLine(int productId, BigDecimal productQty) {
+public static String buildBomLine(String productId, BigDecimal productQty) {
     return "[\n" +
             "  0,\n" +
             "  0,\n" +
