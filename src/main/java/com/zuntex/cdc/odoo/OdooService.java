@@ -1,19 +1,23 @@
 package com.zuntex.cdc.odoo;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.odoo.BomStructure.LMItem;
 import com.zuntex.cdc.odoo.BomStructure.Line;
-import com.zuntex.cdc.odoo.CdcParser.BomLine;
-import com.zuntex.cdc.odoo.CdcParser.ColorVariant;
-import com.zuntex.cdc.odoo.CdcParser.RootPayload;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 
 public class OdooService {
@@ -562,9 +566,12 @@ public Integer newBOM(String idProduct, String idProductTempl, String lineBOM) t
     return executeOdooRequest(payload, requestId); 
 }
     
-public void bomHeader(String input) {
-    	
-    	RootPayload root = CdcParser.parsePayload(input);
+public void bomHeader(String input) throws JsonProcessingException {
+
+		var objectMapper = new ObjectMapper();
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+    	var root = objectMapper.readValue(input, CdcBom.class);
  
     	Integer unidadMedida = 0;
     	Integer idMaterialOdoo = 0;
@@ -593,7 +600,7 @@ public void bomHeader(String input) {
 			e.printStackTrace();
 		}
     	    	
-    	for (ColorVariant cv : root.cdcJson.style.colors) {
+    	for (ColorVariant cv : root.style.colors) {
     		
     		idVarianteSize = 0;
     		idVarianteColor = 0;
@@ -623,7 +630,7 @@ public void bomHeader(String input) {
     			ex.printStackTrace();
     		}
     		    		
-    		if (cv.bom != null && cv.bom.type != null && cv.bom.type.name.toString().equals("THREAD")) {
+    		if (cv.bom != null && cv.bom.type != null && cv.bom.type.name.equals("THREAD")) {
     			if (cv.bom.type.lines != null) {
                     for (BomLine line : cv.bom.type.lines) {
                     	
@@ -634,7 +641,7 @@ public void bomHeader(String input) {
                         
                         try {
                         	idMaterialOdoo = this.searchMaterialByCode(line.code);
-                        	if(idMaterialOdoo != null && idMaterialOdoo.intValue() > 0 ) {
+                        	if(idMaterialOdoo != null && idMaterialOdoo > 0 ) {
                         		// registro existente
                         		
                         		idProveedor = this.searchSupplier(line.proveedor);
@@ -686,7 +693,7 @@ public void bomHeader(String input) {
 		
 		try {
 			
-			Integer idProductTemplate = this.newProductoTerminado(root.cdcJson.customer.name+" "+root.cdcJson.style.name, 
+			Integer idProductTemplate = this.newProductoTerminado(root.customer.name+" "+root.style.name,
 									  idAtributeSize.toString(), 
 									  idsSize.toString(), 
 									  idAtributeColor.toString(), 

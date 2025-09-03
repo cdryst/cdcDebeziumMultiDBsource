@@ -2,6 +2,7 @@ package com.zuntex.cdc.route;
 
 import java.util.Map;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import org.apache.camel.Exchange;
 import org.apache.camel.Processor;
 import org.slf4j.Logger;
@@ -35,7 +36,7 @@ public class CdcProcessor implements Processor {
 	private static final Logger log = LoggerFactory.getLogger(CdcProcessor.class);
 
 	@Override
-	public void process(Exchange exchange) throws Exception {
+	public void process(Exchange exchange) throws JsonProcessingException {
 		
 		Map<?, ?> body = exchange.getIn().getBody(Map.class);
 		Map<String, Object> sourceMetadata = exchange.getIn().getHeader("CamelDebeziumSourceMetadata", Map.class);
@@ -43,7 +44,7 @@ public class CdcProcessor implements Processor {
 		String table = (String) sourceMetadata.get("table");
 		log.info("📌 Tabla modificada: {}", table);
 		log.info("🧾 Body: {}", body);
-		log.info("SourceMetadata:",sourceMetadata);
+		log.info("SourceMetadata: {}",sourceMetadata);
         
 		switch (table) {
 			case "clients_client" -> handleClienteEvent(body);
@@ -100,7 +101,7 @@ public class CdcProcessor implements Processor {
 		// lógica personalizada
 	}
 	
-	private void handleBomHeaderEvent(Map<?, ?> body) {
+	private void handleBomHeaderEvent(Map<?, ?> body) throws JsonProcessingException {
 		log.info("Procesando BOM Header: {}", body);
 		// lógica personalizada
 		

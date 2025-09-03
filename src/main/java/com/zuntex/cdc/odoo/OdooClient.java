@@ -1,14 +1,10 @@
 package com.zuntex.cdc.odoo;
 
-import com.zuntex.cdc.model.Bom;
-import com.zuntex.cdc.model.BomLine;
-import com.zuntex.cdc.model.Product;
 import com.zuntex.cdc.utils.PojoConverter;
 import org.apache.xmlrpc.client.XmlRpcClient;
 import org.apache.xmlrpc.client.XmlRpcClientConfigImpl;
 
 import java.net.URI;
-import java.net.URL;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -57,11 +53,6 @@ public class OdooClient {
     public Long createBomLine(BomLine bomLine) throws Exception {
         Map<String, Object> bomLineData = PojoConverter.convertToMap(bomLine);
         return (Long) execute("mrp.bom.line", CREATE, Collections.singletonList(bomLineData));
-    }
-
-    public Long createProduct(Product product) throws Exception {
-        Map<String, Object> productData = PojoConverter.convertToMap(product);
-        return (Long) execute("product.product", CREATE, Collections.singletonList(productData));
     }
 
     public String searchProductTemplate(String name) throws Exception {
