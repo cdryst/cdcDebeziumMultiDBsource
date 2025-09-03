@@ -58,18 +58,10 @@ public class RouteConfig {
     @Value("${debezium.table-include-list}")
     private String tableIncludeList;
 
-    @Value("${odoo.url}")
-    private String odooUrl;
-
-    @Value("${odoo.db}")
-    private String odooDb;
-
-    @Value("${odoo.token}")
-    private String odooToken;
 
     @Bean
     public OdooClient odooClient() {
-        return new OdooClient(odooUrl, odooDb, odooToken);
+        return new OdooClient(this.ODOO_URL, this.DB, this.TOKEN);
     }
 
     @Bean
