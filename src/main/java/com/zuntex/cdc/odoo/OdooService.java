@@ -7,6 +7,7 @@ import com.zuntex.cdc.odoo.BomStructure.Line;
 import com.zuntex.cdc.odoo.CdcParser.BomLine;
 import com.zuntex.cdc.odoo.CdcParser.ColorVariant;
 import com.zuntex.cdc.odoo.CdcParser.RootPayload;
+import org.springframework.stereotype.Service;
 
 import java.io.*;
 import java.math.BigDecimal;
@@ -15,7 +16,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-
+@Service
 public class OdooService {
 	
 	

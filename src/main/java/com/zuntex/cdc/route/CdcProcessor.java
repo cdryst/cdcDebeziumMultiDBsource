@@ -13,24 +13,11 @@ import com.zuntex.cdc.odoo.OdooService;
 
 
 public class CdcProcessor implements Processor {
-	
-	@Value("${odoo.token}")
-	private String TOKEN;
-	
-	@Value("${odoo.db}")
-	private String DB;
-	
-	@Value("${odoo.uid}")
-	private String UID;
-	
-	@Value("${odoo.url}")
-	private String ODOO_URL;
-	
-	@Value("${odoo.company.manufactura}")
-	private String ODOO_COMPANY_MANUFACTURA;
-	
-	@Value("${odoo.company.comercial}")
-	private String ODOO_COMPANY_COMERCIAL;
+	private final OdooService odooService;
+
+	public CdcProcessor(OdooService odooService){
+		this.odooService = odooService;
+	}
 	
 	private static final Logger log = LoggerFactory.getLogger(CdcProcessor.class);
 
@@ -69,11 +56,10 @@ public class CdcProcessor implements Processor {
 		try {
 			Map<String, String> result = parseToMap(body.toString());
 			
-			OdooService ser = new OdooService(this.TOKEN,this.UID,this.DB,this.ODOO_URL,this.ODOO_COMPANY_MANUFACTURA,this.ODOO_COMPANY_COMERCIAL);
-	        Integer idCategoryMaster = ser.searchCategoryThread(result.get("code"));
+	        Integer idCategoryMaster = odooService.searchCategoryThread(result.get("code"));
 	        
 	        if(idCategoryMaster==null) {
-	        	ser.newCategoryThread(result.get("code"));
+				odooService.newCategoryThread(result.get("code"));
 	        }
 	        
 	        
@@ -103,10 +89,8 @@ public class CdcProcessor implements Processor {
 	private void handleBomHeaderEvent(Map<?, ?> body) {
 		log.info("Procesando BOM Header: {}", body);
 		// lógica personalizada
-		
-		OdooService ser = new OdooService(this.TOKEN,this.UID,this.DB,this.ODOO_URL,this.ODOO_COMPANY_MANUFACTURA,this.ODOO_COMPANY_COMERCIAL);
-		
-		ser.bomHeader(body.toString());
+
+		odooService.bomHeader(body.toString());
 		
 	}
 	

@@ -1,5 +1,6 @@
 package com.zuntex.cdc.config;
 
+import com.zuntex.cdc.odoo.OdooService;
 import org.apache.xmlrpc.client.XmlRpcClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +13,24 @@ import com.zuntex.cdc.route.DebeziumRoute;
 @Configuration
 public class RouteConfig {
 
+    @Value("${odoo.token}")
+    private String TOKEN;
+
+    @Value("${odoo.db}")
+    private String DB;
+
+    @Value("${odoo.uid}")
+    private String UID;
+
+    @Value("${odoo.url}")
+    private String ODOO_URL;
+
+    @Value("${odoo.company.manufactura}")
+    private String ODOO_COMPANY_MANUFACTURA;
+
+    @Value("${odoo.company.comercial}")
+    private String ODOO_COMPANY_COMERCIAL;
+
     @Value("${debezium.offset-storage-file-name}")
     private String offsetStorageFileName;
 
@@ -19,7 +38,7 @@ public class RouteConfig {
     private String host;
 
     @Value("${debezium.username}")
-    private String username;    
+    private String username;
 
     @Value("${debezium.password}")
     private String password;
@@ -53,14 +72,18 @@ public class RouteConfig {
         return new OdooClient(odooUrl, odooDb, odooToken);
     }
 
-    @Bean 
+    @Bean
     public DebeziumRoute debeziumRoute(CdcProcessor cdcProcessor) {
-    	
         return new DebeziumRoute(offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList, cdcProcessor);
     }
 
     @Bean
-    public CdcProcessor cdcProcessor() {
-        return new CdcProcessor();
+    public CdcProcessor cdcProcessor(OdooService odooService) {
+        return new CdcProcessor(odooService);
+    }
+
+    @Bean
+    public OdooService odooService(){
+        return new OdooService(this.TOKEN,this.UID,this.DB,this.ODOO_URL,this.ODOO_COMPANY_MANUFACTURA,this.ODOO_COMPANY_COMERCIAL);
     }
 }
