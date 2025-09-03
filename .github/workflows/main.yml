@@ -5,12 +5,12 @@ on:
     branches: [ main, develop ]
 
 env:
-  AWS_REGION: us-east-2                  # Change to your AWS region
-  ECR_REPOSITORY: cdc/odoo-postgres        # Change to your ECR repository name
-  ECS_SERVICE: cdc-service-f6e9fb06-service-uvzofcl6     # Change to your ECS service name
-  ECS_CLUSTER: default-cluster-2e01421  # Change to your ECS cluster name
-  ECS_TASK_DEFINITION: cdc-service-f6e9fb06         # Change to your task definition name
-  CONTAINER_NAME: cdc-postgres-zuntex     # Change to your container name
+  AWS_REGION: us-east-2
+  ECR_REPOSITORY: cdc/odoo-postgres
+  ECS_SERVICE: cdc-service-f6e9fb06-service-uvzofcl6
+  ECS_CLUSTER: default-cluster-2e01421
+  ECS_TASK_DEFINITION: cdc-service-f6e9fb06
+  CONTAINER_NAME: cdc-postgres-zuntex
 
 jobs:
   deploy:
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v3
         with:
           java-version: '21'
