@@ -1,7 +1,6 @@
 package com.zuntex.cdc.config;
 
 import com.zuntex.cdc.odoo.OdooService;
-import org.apache.xmlrpc.client.XmlRpcClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,22 +13,22 @@ import com.zuntex.cdc.route.DebeziumRoute;
 public class RouteConfig {
 
     @Value("${odoo.token}")
-    private String TOKEN;
+    private String odooToken;
 
     @Value("${odoo.db}")
-    private String DB;
-
-    @Value("${odoo.uid}")
-    private String UID;
+    private String odooDb;
 
     @Value("${odoo.url}")
-    private String ODOO_URL;
+    private String odooUrl;
+
+    @Value("${odoo.username}")
+    private String odooUsername;
 
     @Value("${odoo.company.manufactura}")
-    private String ODOO_COMPANY_MANUFACTURA;
+    private Integer odooCompanyManufactura;
 
     @Value("${odoo.company.comercial}")
-    private String ODOO_COMPANY_COMERCIAL;
+    private String odooCompanyComercial;
 
     @Value("${debezium.offset-storage-file-name}")
     private String offsetStorageFileName;
@@ -61,7 +60,7 @@ public class RouteConfig {
 
     @Bean
     public OdooClient odooClient() {
-        return new OdooClient(this.ODOO_URL, this.DB, this.TOKEN);
+        return new OdooClient(this.odooUrl, this.odooDb, this.odooToken, this.odooUsername);
     }
 
     @Bean
@@ -75,7 +74,7 @@ public class RouteConfig {
     }
 
     @Bean
-    public OdooService odooService(){
-        return new OdooService(this.TOKEN,this.UID,this.DB,this.ODOO_URL,this.ODOO_COMPANY_MANUFACTURA,this.ODOO_COMPANY_COMERCIAL);
+    public OdooService odooService(OdooClient odooClient) {
+        return new OdooService(odooClient, odooCompanyManufactura, odooCompanyComercial);
     }
 }

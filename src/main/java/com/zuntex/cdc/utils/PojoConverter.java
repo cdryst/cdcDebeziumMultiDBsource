@@ -6,7 +6,7 @@ import java.lang.reflect.Field;
 
 public class PojoConverter {
     public static Map<String, Object> convertToMap(Object obj) throws IllegalAccessException {
-        Map<String, Object> map = new HashMap<>();
+        Map<String, Object> map = new java.util.concurrent.ConcurrentHashMap<>();
         Class<?> clazz = obj.getClass();
 
         for (Field field : clazz.getDeclaredFields()) {

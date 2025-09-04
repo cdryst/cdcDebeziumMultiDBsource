@@ -14,90 +14,88 @@ import com.zuntex.cdc.odoo.OdooService;
 
 
 public class CdcProcessor implements Processor {
-	private final OdooService odooService;
+    private final OdooService odooService;
 
-	public CdcProcessor(OdooService odooService){
-		this.odooService = odooService;
-	}
-	
-	private static final Logger log = LoggerFactory.getLogger(CdcProcessor.class);
+    public CdcProcessor(OdooService odooService) {
+        this.odooService = odooService;
+    }
 
-	@Override
-	public void process(Exchange exchange) throws JsonProcessingException {
-		
-		Map<?, ?> body = exchange.getIn().getBody(Map.class);
-		Map<String, Object> sourceMetadata = exchange.getIn().getHeader("CamelDebeziumSourceMetadata", Map.class);
+    private static final Logger log = LoggerFactory.getLogger(CdcProcessor.class);
 
-		String table = (String) sourceMetadata.get("table");
-		log.info("📌 Tabla modificada: {}", table);
-		log.info("🧾 Body: {}", body);
-		log.info("SourceMetadata: {}",sourceMetadata);
-        
-		switch (table) {
-			case "clients_client" -> handleClienteEvent(body);
-			case "bom" -> handleBomEvent(body);
-			case "materials_materialp" -> handleMaterialpEvent(body);
-			case "bom_header_bom" -> handleBomHeaderEvent(body);
-			case "materials_masterthreadcode" -> handleMaterialMasterThread(body);
-			case "bom_header_style" -> handleBomHeaderStyle(body);
-			default -> log.warn("Tabla no reconocida: {}", table);
-		}
-		
-	}
-	
-	private void handleBomHeaderStyle(Map<?,?> body) {
-		
-		log.info("Procesando bom_header_style: ",body);
-		
-	}
-	
-	private void handleMaterialMasterThread(Map<?, ?> body) {
-		log.info("Procesando materials_masterthreadcode: ",body);
-		
-		try {
-			Map<String, String> result = parseToMap(body.toString());
-			
-	        Integer idCategoryMaster = odooService.searchCategoryThread(result.get("code"));
-	        
-	        if(idCategoryMaster==null) {
-				odooService.newCategoryThread(result.get("code"));
-	        }
-	        
-	        
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-		
-		
-	}
-	
-	private void handleClienteEvent(Map<?, ?> body) {
-		log.info("Procesando CLIENTE: {}", body);
-		// lógica personalizada
-	}
+    @Override
+    public void process(Exchange exchange) throws Exception {
 
-	private void handleBomEvent(Map<?, ?> body) {
-		log.info("Procesando BOM: {}", body);
-		// lógica personalizada
-	}
+        Map<?, ?> body = exchange.getIn().getBody(Map.class);
+        Map<String, Object> sourceMetadata = exchange.getIn().getHeader("CamelDebeziumSourceMetadata", Map.class);
 
-	private void handleMaterialpEvent(Map<?, ?> body) {
-		log.info("Procesando MATERIALP: {}", body);
-		// lógica personalizada
-	}
-	
-	private void handleBomHeaderEvent(Map<?, ?> body) throws JsonProcessingException {
-		log.info("Procesando BOM Header: {}", body);
-		// lógica personalizada
+        String table = (String) sourceMetadata.get("table");
+        log.info("📌 Tabla modificada: {}", table);
+        log.info("🧾 Body: {}", body);
+        log.info("SourceMetadata: {}", sourceMetadata);
 
-		odooService.bomHeader(body.toString());
-		
-	}
-	
-	public static Map<String, String> parseToMap(String input) throws Exception {
-		
-		ObjectMapper mapper = new ObjectMapper();
+        switch (table) {
+            case "clients_client" -> handleClienteEvent(body);
+            case "bom" -> handleBomEvent(body);
+            case "materials_materialp" -> handleMaterialpEvent(body);
+            case "bom_header_bom" -> handleBomHeaderEvent(body);
+            case "materials_masterthreadcode" -> handleMaterialMasterThread(body);
+            case "bom_header_style" -> handleBomHeaderStyle(body);
+            default -> log.warn("Tabla no reconocida: {}", table);
+        }
+
+    }
+
+    private void handleBomHeaderStyle(Map<?, ?> body) {
+
+        log.info("Procesando bom_header_style: {}", body);
+
+    }
+
+    private void handleMaterialMasterThread(Map<?, ?> body) {
+        log.info("Procesando materials_masterthreadcode: {}", body);
+
+        try {
+            Map<String, String> result = parseToMap(body.toString());
+
+            Integer idCategoryMaster = odooService.searchCategoryThread(result.get("code"));
+
+            if (idCategoryMaster == null) {
+                odooService.newCategoryThread(result.get("code"));
+            }
+
+
+        } catch (Exception ignored) {
+        }
+
+
+    }
+
+    private void handleClienteEvent(Map<?, ?> body) {
+        log.info("Procesando CLIENTE: {}", body);
+        // lógica personalizada
+    }
+
+    private void handleBomEvent(Map<?, ?> body) {
+        log.info("Procesando BOM: {}", body);
+        // lógica personalizada
+    }
+
+    private void handleMaterialpEvent(Map<?, ?> body) {
+        log.info("Procesando MATERIALP: {}", body);
+        // lógica personalizada
+    }
+
+    private void handleBomHeaderEvent(Map<?, ?> body) throws Exception {
+        log.info("Procesando BOM Header: {}", body);
+        // lógica personalizada
+
+        odooService.bomHeader(body.toString());
+
+    }
+
+    public static Map<String, String> parseToMap(String input) throws Exception {
+
+        ObjectMapper mapper = new ObjectMapper();
         // Transformar {a=b, c=d} → {"a":"b","c":"d"}
         String json = input
                 .replaceAll("=", "\":\"")
