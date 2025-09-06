@@ -1,19 +1,17 @@
 {
-  "customer":
-  {
+  "customer": {
     "name": "STUSSY",
     "externalID": 6
   },
-  "style":
-  {
-    "name": "A7727_SP23_CAN",
+  "style": {
+    "name": "A727_SP23_CAN",
     "externalID": 3758,
     "description": "A8126 Spring 2023 Canada Collection",
     "colors":
     [
       {
         "color": "JK3 TNF BLACK",
-        "size": "UNSIZED",
+        "size": "S",
         "bom":
         {
           "type":
@@ -22,29 +20,26 @@
             "lines":
             [
               {
-                "master_id": "THR-001",
+                "master_id": "C9760/ASTRA/T27",
                 "default_code": "THR-BLK-001",
                 "name": "Polyester Thread Black 40/2",
                 "product_qty": 150.0,
-                "product_id": 999001,
                 "measure": "CONO3K",
                 "vendor": "Coats & Clark"
               },
               {
-                "master_id": "THR-002",
+                "master_id": "C9760/ASTRA/T27",
                 "default_code": "THR-BLK-002",
                 "name": "Nylon Thread Black 30/3",
                 "product_qty": 75.0,
-                "product_id": 999002,
                 "measure": "CONO3K",
                 "vendor": "Gütermann"
               },
               {
-                "master_id": "THR-003",
+                "master_id": "C9760/ASTRA/T24",
                 "default_code": "THR-BLK-003",
                 "name": "Cotton Thread Black 50/2",
                 "product_qty": 200.0,
-                "product_id": 999003,
                 "measure": "CONO3K",
                 "vendor": "A&E"
               }
@@ -54,7 +49,7 @@
       },
       {
         "color": "HCP LUPINE",
-        "size": "UNSIZED",
+        "size": "M",
         "bom":
         {
           "type":
@@ -67,7 +62,6 @@
                 "default_code": "THR-LUP-001",
                 "name": "Polyester Thread Lupine 40/2",
                 "product_qty": 150.0,
-                "product_id": 999004,
                 "measure": "CONO3K",
                 "vendor": "Coats & Clark"
               },
@@ -76,7 +70,6 @@
                 "default_code": "THR-LUP-002",
                 "name": "Nylon Thread Lupine 30/3",
                 "product_qty": 75.0,
-                "product_id": 999005,
                 "measure": "CONO3K",
                 "vendor": "Gütermann"
               },
@@ -85,7 +78,6 @@
                 "default_code": "THR-LUP-003",
                 "name": "Cotton Thread Lupine 50/2",
                 "product_qty": 200.0,
-                "product_id": 999006,
                 "measure": "CONO3K",
                 "vendor": "A&E"
               }
@@ -95,7 +87,7 @@
       },
       {
         "color": "LV6 SUPER SONIC BLUE",
-        "size": "UNSIZED",
+        "size": "L",
         "bom":
         {
           "type":
@@ -104,29 +96,26 @@
             "lines":
             [
               {
-                "master_id": "THR-007",
-                "default_code": "THR-BLU-001",
-                "name": "Polyester Thread Sonic Blue 40/2",
+                "master_id": "C9760/ASTRA/T27",
+                "default_code": "THR-BLK-001",
+                "name": "Polyester Thread Black 40/2",
                 "product_qty": 150.0,
-                "product_id": 999007,
                 "measure": "CONO3K",
                 "vendor": "Coats & Clark"
               },
               {
-                "master_id": "THR-008",
-                "default_code": "THR-BLU-002",
-                "name": "Nylon Thread Sonic Blue 30/3",
+                "master_id": "C9760/ASTRA/T27",
+                "default_code": "THR-BLK-002",
+                "name": "Nylon Thread Black 30/3",
                 "product_qty": 75.0,
-                "product_id": 999008,
                 "measure": "CONO3K",
                 "vendor": "Gütermann"
               },
               {
-                "master_id": "THR-009",
-                "default_code": "THR-BLU-003",
-                "name": "Cotton Thread Sonic Blue 50/2",
+                "master_id": "C9760/ASTRA/T24",
+                "default_code": "THR-BLK-003",
+                "name": "Cotton Thread Black 50/2",
                 "product_qty": 200.0,
-                "product_id": 999009,
                 "measure": "CONO3K",
                 "vendor": "A&E"
               }
@@ -136,7 +125,7 @@
       },
       {
         "color": "8NT LED YELLOW",
-        "size": "UNSIZED",
+        "size": "XL",
         "bom":
         {
           "type":
@@ -145,29 +134,26 @@
             "lines":
             [
               {
-                "master_id": "THR-010",
-                "default_code": "THR-YEL-001",
-                "name": "Polyester Thread LED Yellow 40/2",
+                "master_id": "49YTL/TEXTURIZADO-GRAMAX/T27",
+                "default_code": "THR-BLK-003",
+                "name": "Polyester Thread Black 40/2",
                 "product_qty": 150.0,
-                "product_id": 999010,
                 "measure": "CONO3K",
                 "vendor": "Coats & Clark"
               },
               {
-                "master_id": "THR-011",
-                "default_code": "THR-YEL-002",
-                "name": "Nylon Thread LED Yellow 30/3",
+                "master_id": "49YTL/TEXTURIZADO-GRAMAX/T24",
+                "default_code": "THR-BLK-004",
+                "name": "Nylon Thread Black 30/3",
                 "product_qty": 75.0,
-                "product_id": 999011,
                 "measure": "CONO3K",
                 "vendor": "Gütermann"
               },
               {
-                "master_id": "THR-012",
-                "default_code": "THR-YEL-003",
-                "name": "Cotton Thread LED Yellow 50/2",
+                "master_id": "19HTC/TEXTURIZADO-GRAMAX/T18",
+                "default_code": "THR-BLK-005",
+                "name": "Cotton Thread Black 50/2",
                 "product_qty": 200.0,
-                "product_id": 999012,
                 "measure": "CONO3K",
                 "vendor": "A&E"
               }
@@ -177,7 +163,7 @@
       },
       {
         "color": "LV4 RUSTED BRONZE",
-        "size": "UNSIZED",
+        "size": "XS",
         "bom":
         {
           "type":
@@ -186,29 +172,26 @@
             "lines":
             [
               {
-                "master_id": "THR-013",
-                "default_code": "THR-BRZ-001",
-                "name": "Polyester Thread Rusted Bronze 40/2",
+                "master_id": "49YTL/TEXTURIZADO-GRAMAX/T27",
+                "default_code": "THR-BLK-003",
+                "name": "Polyester Thread Black 40/2",
                 "product_qty": 150.0,
-                "product_id": 999013,
                 "measure": "CONO3K",
                 "vendor": "Coats & Clark"
               },
               {
-                "master_id": "THR-014",
-                "default_code": "THR-BRZ-002",
-                "name": "Nylon Thread Rusted Bronze 30/3",
+                "master_id": "49YTL/TEXTURIZADO-GRAMAX/T24",
+                "default_code": "THR-BLK-004",
+                "name": "Nylon Thread Black 30/3",
                 "product_qty": 75.0,
-                "product_id": 999014,
                 "measure": "CONO3K",
                 "vendor": "Gütermann"
               },
               {
-                "master_id": "THR-015",
-                "default_code": "THR-BRZ-003",
-                "name": "Cotton Thread Rusted Bronze 50/2",
+                "master_id": "19HTC/TEXTURIZADO-GRAMAX/T18",
+                "default_code": "THR-BLK-005",
+                "name": "Cotton Thread Black 50/2",
                 "product_qty": 200.0,
-                "product_id": 999015,
                 "measure": "CONO3K",
                 "vendor": "A&E"
               }
@@ -217,8 +200,8 @@
         }
       },
       {
-        "color": "N11 DEEP GRASS GREEN",
-        "size": "UNSIZED",
+        "color": "JK3 TNF BLACK",
+        "size": "M",
         "bom":
         {
           "type":
@@ -227,29 +210,26 @@
             "lines":
             [
               {
-                "master_id": "THR-016",
-                "default_code": "THR-GRN-001",
-                "name": "Polyester Thread Deep Grass Green 40/2",
+                "master_id": "C9760/ASTRA/T27",
+                "default_code": "THR-BLK-001",
+                "name": "Polyester Thread Black 40/2",
                 "product_qty": 150.0,
-                "product_id": 999016,
                 "measure": "CONO3K",
                 "vendor": "Coats & Clark"
               },
               {
-                "master_id": "THR-017",
-                "default_code": "THR-GRN-002",
-                "name": "Nylon Thread Deep Grass Green 30/3",
+                "master_id": "C9760/ASTRA/T27",
+                "default_code": "THR-BLK-002",
+                "name": "Nylon Thread Black 30/3",
                 "product_qty": 75.0,
-                "product_id": 999017,
                 "measure": "CONO3K",
                 "vendor": "Gütermann"
               },
               {
-                "master_id": "THR-018",
-                "default_code": "THR-GRN-003",
-                "name": "Cotton Thread Deep Grass Green 50/2",
+                "master_id": "C9760/ASTRA/T24",
+                "default_code": "THR-BLK-003",
+                "name": "Cotton Thread Black 50/2",
                 "product_qty": 200.0,
-                "product_id": 999018,
                 "measure": "CONO3K",
                 "vendor": "A&E"
               }

@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ProductTemplateAttributeValues {
+public class ProductTemplateAttributeValue {
     private Integer id;
     private String product_attribute_value_id;
     private String product_tmpl_id;

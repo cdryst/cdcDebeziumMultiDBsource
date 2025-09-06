@@ -67,7 +67,6 @@ class CdcPostgresApplicationTests {
 
         // Mock ProductProduct
         ProductProduct mockProduct = ProductProduct.builder().id(200).build();
-        when(odooClient.searchByProductTemplateIdAndSizeAndColor(anyInt(), anyList(), anyList(), any())).thenReturn(mockProduct);
         when(odooClient.searchProductByDefaultCodeAndCompanyId(anyString(), any())).thenReturn(mockProduct); // Return null to trigger creation
 
         // Mock Bom

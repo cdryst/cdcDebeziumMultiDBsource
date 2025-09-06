@@ -44,6 +44,7 @@ public class ProductTemplate {
     private Integer categ_id;
     private String default_code;
     private Integer company_id;
+    private Integer product_tmpl_id;
     private List<List<Object>> seller_ids;
     private List<List<Object>> attribute_line_ids;
 }

@@ -23,8 +23,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class OdooClient {
 
@@ -40,10 +42,18 @@ public class OdooClient {
     public static final String EQUALS = "=";
     public static final String PRODUCT_TEMPLATE = "product.template";
     public static final String PRODUCT_PRODUCT = "product.product";
-    public static final String PRODUCT_TEMPLATE_ATTRIBUTE_VALUE_IDS = "product_template_attribute_value_ids";
     public static final String PRODUCT_TMPL_ID = "product_tmpl_id";
-    public static final String PRODUCT_ID = "product_id";
+    public static final String WRITE = "write";
+    public static final String ATTRIBUTE_ID = "attribute_id";
+    public static final String VALUE_IDS = "value_ids";
+    public static final String ATTRIBUTE_LINE_IDS = "attribute_line_ids";
     public static final String IN = "in";
+    public static final String PRODUCT_ATTRIBUTE_VALUE = "product.attribute.value";
+    public static final String PRODUCT_ATTRIBUTE = "product.attribute";
+    public static final String DEFAULT_CODE = "default_code";
+    public static final String RES_PARTNER = "res.partner";
+    public static final String PRODUCT_TEMPLATE_ATTRIBUTE_LINE = "product.template.attribute.line";
+    public static final String PRODUCT_ATTRIBUTE_VALUE_ID = "product_attribute_value_id";
     private final String url;
     private final String db;
     private final String token;
@@ -111,7 +121,7 @@ public class OdooClient {
         // Criteria
         val domain = new ArrayList<List<?>>();
         val nameFilter = Arrays.asList(NAME, EQUALS, name);
-        val attributeFilter = Arrays.asList("attribute_id", EQUALS, attributeId);
+        val attributeFilter = Arrays.asList(ATTRIBUTE_ID, EQUALS, attributeId);
         domain.add(nameFilter);
         domain.add(attributeFilter);
 
@@ -120,9 +130,13 @@ public class OdooClient {
         context.put(FIELDS, Arrays.asList(ID, NAME));
         context.put(LIMIT, 1);
 
-        val result = performSearch(domain, context, "product.attribute.value");
-        val first = (Map<?, ?>) result.getFirst();
-        return objectMapper.convertValue(first, ProductAttributeValue.class);
+        val result = performSearch(domain, context, PRODUCT_ATTRIBUTE_VALUE);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), ProductAttributeValue.class);
     }
 
     public ProductAttribute searchProductAttributeByName(String name) {
@@ -136,9 +150,13 @@ public class OdooClient {
         context.put(FIELDS, Arrays.asList(ID, NAME));
         context.put(LIMIT, 1);
 
-        val result = performSearch(domain, context, "product.attribute");
-        val first = (Map<?, ?>) result.getFirst();
-        return objectMapper.convertValue(first, ProductAttribute.class);
+        val result = performSearch(domain, context, PRODUCT_ATTRIBUTE);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), ProductAttribute.class);
     }
 
     public Category searchCategoryByNameAndCompanyId(String name, Integer companyId) {
@@ -155,8 +173,12 @@ public class OdooClient {
         context.put(LIMIT, 1);
 
         val result = performSearch(domain, context, PRODUCT_CATEGORY);
-        val product = (Map<?, ?>) result.getFirst();
-        return objectMapper.convertValue(product, Category.class);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), Category.class);
     }
 
     private List<?> performSearch(ArrayList<List<?>> domain, Map<String, Object> context, String model) {
@@ -202,13 +224,13 @@ public class OdooClient {
 
     public Integer createProductAttributeValue(ProductAttributeValue attributeValue) throws IllegalAccessException, XmlRpcException {
         Map<String, Object> attributeValueData = PojoConverter.convertToMap(attributeValue);
-        return (Integer) execute("product.attribute.value", CREATE, Collections.singletonList(attributeValueData));
+        return (Integer) execute(PRODUCT_ATTRIBUTE_VALUE, CREATE, Collections.singletonList(attributeValueData));
     }
 
     public ProductProduct searchProductByDefaultCodeAndCompanyId(String filterValue, Integer companyId) {
         // Criteria
         val domain = new ArrayList<List<?>>();
-        val filter = Arrays.asList("default_code", EQUALS, filterValue);
+        val filter = Arrays.asList(DEFAULT_CODE, EQUALS, filterValue);
         val companyFilter = Arrays.asList(COMPANY_ID, EQUALS, companyId);
         domain.add(filter);
         domain.add(companyFilter);
@@ -219,8 +241,12 @@ public class OdooClient {
         context.put(LIMIT, 1);
 
         val result = performSearch(domain, context, PRODUCT_PRODUCT);
-        val first = (Map<?, ?>) result.getFirst();
-        return objectMapper.convertValue(first, ProductProduct.class);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), ProductProduct.class);
     }
 
     public ResPartner searchSupplierByNameAndCompanyId(String filterValue, Integer companyId) {
@@ -238,14 +264,18 @@ public class OdooClient {
         context.put(FIELDS, Arrays.asList(ID, NAME));
         context.put(LIMIT, 1);
 
-        val result = performSearch(domain, context, "res.partner");
-        val first = (Map<?, ?>) result.getFirst();
-        return objectMapper.convertValue(first, ResPartner.class);
+        val result = performSearch(domain, context, RES_PARTNER);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), ResPartner.class);
     }
 
     public Integer createResPartner(ResPartner partner) throws IllegalAccessException, XmlRpcException {
         Map<String, Object> partnerData = PojoConverter.convertToMap(partner);
-        return (Integer) execute("res.partner", CREATE, Collections.singletonList(partnerData));
+        return (Integer) execute(RES_PARTNER, CREATE, Collections.singletonList(partnerData));
     }
 
     public UnitOfMeasure searchUomByNameAndCompanyId(String filterValue, Integer companyId) {
@@ -262,8 +292,12 @@ public class OdooClient {
         context.put(LIMIT, 1);
 
         val result = performSearch(domain, context, "uom.uom");
-        val first = (Map<?, ?>) result.getFirst();
-        return objectMapper.convertValue(first, UnitOfMeasure.class);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), UnitOfMeasure.class);
     }
 
     public Integer createProductTemplate(ProductTemplate product) throws IllegalAccessException, XmlRpcException {
@@ -271,9 +305,58 @@ public class OdooClient {
         return (Integer) execute(PRODUCT_TEMPLATE, CREATE, Collections.singletonList(productData));
     }
 
-    public Integer createProductProduct(ProductProduct product) throws IllegalAccessException, XmlRpcException {
-        Map<String, Object> productData = PojoConverter.convertToMap(product);
-        return (Integer) execute(PRODUCT_PRODUCT, CREATE, Collections.singletonList(productData));
+    public void mergeProductTemplateAttributes(Integer templateId, Integer sizeAttributeId, Set<Integer> newSizeIds,
+                                             Integer colorAttributeId, Set<Integer> newColorIds) throws XmlRpcException {
+        val domain = List.of(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, templateId));
+        val context = Map.of(FIELDS, Arrays.asList(ID, ATTRIBUTE_ID, VALUE_IDS));
+        
+        val existingAttributeLines = performSearch(new ArrayList<>(domain),  (Map<String, Object>)(Map)context, PRODUCT_TEMPLATE_ATTRIBUTE_LINE);
+
+        Set<Integer> existingSizeIds = new HashSet<>();
+        Set<Integer> existingColorIds = new HashSet<>();
+        List<Integer> sizeAttributeLineId = new ArrayList<>();
+        List<Integer> colorAttributeLineId = new ArrayList<>();
+        
+        for (Object lineObj : existingAttributeLines) {
+            Map<String, Object> line = (Map<String, Object>) lineObj;
+            Integer attributeId = (Integer) line.get(ATTRIBUTE_ID);
+            List<Integer> valueIds = (List<Integer>) line.get(VALUE_IDS);
+            
+            if (attributeId.equals(sizeAttributeId)) {
+                existingSizeIds.addAll(valueIds);
+                sizeAttributeLineId.add((Integer) line.get(ID));
+            } else if (attributeId.equals(colorAttributeId)) {
+                existingColorIds.addAll(valueIds);
+                colorAttributeLineId.add((Integer) line.get(ID));
+            }
+        }
+
+        Set<Integer> mergedSizeIds = new HashSet<>(existingSizeIds);
+        mergedSizeIds.addAll(newSizeIds);
+        
+        Set<Integer> mergedColorIds = new HashSet<>(existingColorIds);
+        mergedColorIds.addAll(newColorIds);
+        
+        List<List<Object>> updateCommands = new ArrayList<>();
+        
+        if (!sizeAttributeLineId.isEmpty()) {
+            updateCommands.add(Arrays.asList(1, sizeAttributeLineId.getFirst(), Map.of(VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedSizeIds)))));
+        } else if (!mergedSizeIds.isEmpty()) {
+            updateCommands.add(Arrays.asList(0, 0, Map.of(ATTRIBUTE_ID, sizeAttributeId, VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedSizeIds)))));
+        }
+        
+        if (!colorAttributeLineId.isEmpty()) {
+            updateCommands.add(Arrays.asList(1, colorAttributeLineId.getFirst(), Map.of(VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedColorIds)))));
+        } else if (!mergedColorIds.isEmpty()) {
+            updateCommands.add(Arrays.asList(0, 0, Map.of(ATTRIBUTE_ID, colorAttributeId, VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedColorIds)))));
+        }
+        
+        if (!updateCommands.isEmpty()) {
+            Map<String, Object> updateData = new HashMap<>();
+            updateData.put(ATTRIBUTE_LINE_IDS, updateCommands);
+            
+            execute(PRODUCT_TEMPLATE, WRITE, Arrays.asList(Collections.singletonList(templateId), updateData));
+        }
     }
 
     public ProductTemplate searchProductTemplateByNameAndCompanyId(String name, Integer companyId) {
@@ -287,44 +370,53 @@ public class OdooClient {
         );
 
         val results = performSearch(domain, context, PRODUCT_TEMPLATE);
-        if (results.isEmpty()) return null;
-        val first = (Map<?, ?>) results.getFirst();
-        return objectMapper.convertValue(first, ProductTemplate.class);
-    }
-
-    public ProductProduct searchByProductTemplateIdAndSizeAndColor(Integer productTemplateId, List<Integer> tallaValueIds, List<Integer> colorValueIds, Integer companyId) {
-
-        val domain = new ArrayList<List<?>>();
-        domain.add(Arrays.asList(COMPANY_ID, EQUALS, companyId));
-        domain.add(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, productTemplateId));
-        domain.add(Arrays.asList(PRODUCT_TEMPLATE_ATTRIBUTE_VALUE_IDS, IN, tallaValueIds));
-        domain.add(Arrays.asList(PRODUCT_TEMPLATE_ATTRIBUTE_VALUE_IDS, IN, colorValueIds));
-
-        val context = new HashMap<String, Object>();
-        context.put(FIELDS, Arrays.asList(ID, "partner_ref"));
-        context.put(LIMIT, 1);
-
-        val results = performSearch(domain, context, PRODUCT_PRODUCT);
 
         if (CollectionUtils.isEmpty(results)) {
             return null;
         }
 
-        return objectMapper.convertValue(results, ProductProduct.class);
+        return objectMapper.convertValue(results.getFirst(), ProductTemplate.class);
     }
 
-    public Bom searchBomByProductTemplateIdAndProductIdAndCompanyId(Integer productTemplateId, Integer productId, Integer factoryId) {
+    public ProductProduct findProductVariant(Integer templateId, List<Integer> attributeValueIds, Integer companyId) {
         val domain = new ArrayList<List<?>>();
-        domain.add(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, productTemplateId));
-        domain.add(Arrays.asList(PRODUCT_ID, EQUALS, productId));
-        domain.add(Arrays.asList(COMPANY_ID, EQUALS, factoryId));
+        domain.add(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, templateId));
+        domain.add(Arrays.asList(COMPANY_ID, EQUALS, companyId));
 
-        val context = new HashMap<String, Object>();
-        context.put(FIELDS, Arrays.asList(ID, PRODUCT_TMPL_ID));
-        context.put(LIMIT, 1);
+        List<Integer> templateAttributeValueIds = new ArrayList<>();
+        
+        for (Integer attributeValueId : attributeValueIds) {
+            val attributeValueDomain = new ArrayList<List<?>>();
+            attributeValueDomain.add(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, templateId));
+            attributeValueDomain.add(Arrays.asList(PRODUCT_ATTRIBUTE_VALUE_ID, EQUALS, attributeValueId));
+            
+            Map<String, Object> attributeValueContext = new HashMap<>();
+            attributeValueContext.put(FIELDS, List.of(ID));
+            
+            val attributeValueResults = performSearch(attributeValueDomain, attributeValueContext, "product.template.attribute.value");
+            
+            if (CollectionUtils.isEmpty(attributeValueResults)) {
+                return null;
+            }
 
-        val results = performSearch(domain, context, "mrp.bom");
-        val first = (Map<?, ?>) results.getFirst();
-        return objectMapper.convertValue(first, Bom.class);
+            Integer templateAttributeValueId = (Integer) ((Map<String, Object>) attributeValueResults.getFirst()).get(ID);
+            templateAttributeValueIds.add(templateAttributeValueId);
+        }
+
+        // Add a condition for each template attribute value ID to create AND logic
+        for (Integer templateAttributeValueId : templateAttributeValueIds) {
+            domain.add(Arrays.asList("product_template_attribute_value_ids", IN, Collections.singletonList(templateAttributeValueId)));
+        }
+        
+        Map<String, Object> context = new HashMap<>();
+        context.put(FIELDS, Arrays.asList(ID, NAME, DEFAULT_CODE, "product_template_attribute_value_ids", COMPANY_ID));
+        
+        val results = performSearch(domain, context, PRODUCT_PRODUCT);
+        
+        if (CollectionUtils.isEmpty(results)) {
+            return null;
+        }
+        
+        return objectMapper.convertValue(results.getFirst(), ProductProduct.class);
     }
 }
