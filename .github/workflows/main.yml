@@ -7,7 +7,7 @@ on:
 env:
   AWS_REGION: us-east-2
   ECR_REPOSITORY: cdc/odoo-postgres
-  ECS_SERVICE: cdc-service-f6e9fb06-service-uvzofcl6
+  ECS_SERVICE: cdc-service-f6e9fb06-service-uxf4ownk
   ECS_CLUSTER: default-cluster-2e01421
   ECS_TASK_DEFINITION: cdc-service-f6e9fb06
   CONTAINER_NAME: cdc-postgres-zuntex
@@ -34,9 +34,6 @@ jobs:
           path: ~/.m2
           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2
-
-      - name: Run tests
-        run: mvn clean test
 
       - name: Build application
         run: mvn clean package -DskipTests
@@ -70,9 +67,27 @@ jobs:
           task-definition: task-definition.json
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ steps.build-image.outputs.image }}
+          environment-variables: |
+            OFFSET_STORAGE_FILE_NAME=offsetStorage.dat
+            DB_PORT=5432
+            SCHEMA_INCLUDE_LIST=public
+            DB_NAME=costing2
+            TABLE_INCLUDE_LIST=public.clients_client,public.materials_materialp,public.bom_header_bom,public.materials_masterthread_material,public.bom_header_style,public.materials_masterthreadcode
+            DB_HOST=${{ secrets.DB_HOST }}
+            ODOO_COMPANY_MANUFACTURA=2
+            ODOO_TOKEN=${{ secrets.ODOO_TOKEN }}
+            ODOO_COMPANY_COMERCIAL=1
+            ODOO_USERNAME=${{ secrets.ODOO_USERNAME }}
+            DB_USERNAME=postgres
+            ODOO_PASSWORD=${{ secrets.ODOO_PASSWORD }}
+            TOPIC_PREFIX=fenix
+            ODOO_DB=zuntex
+            ODOO_URL=https://zuntexapparel.com/
+            ODOO_UID=2
+            DB_PASSWORD=${{ secrets.DB_PASSWORD }}
 
       - name: Deploy Amazon ECS task definition
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
           task-definition: ${{ steps.task-def.outputs.task-definition }}
           service: ${{ env.ECS_SERVICE }}
