@@ -1,8 +1,7 @@
 package com.zuntex.cdc.utils;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.lang.reflect.Field;
+import java.util.Map;
 
 public class PojoConverter {
     public static Map<String, Object> convertToMap(Object obj) throws IllegalAccessException {

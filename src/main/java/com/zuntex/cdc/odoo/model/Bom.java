@@ -10,11 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Bom {
-//    "product_id": %s,
-//                          "product_tmpl_id": %s,
-//                          "product_qty": 1.0,
-//                          "bom_line_ids": %s,
-//                          "company_id": %s
     private Integer id;
     private Integer product_id;
     private Integer product_tmpl_id;

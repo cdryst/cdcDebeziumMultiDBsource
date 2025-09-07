@@ -23,8 +23,47 @@ services:
       timeout: 5s
       retries: 5
 
+  # LocalStack for AWS services simulation (CloudWatch, X-Ray)
+  localstack:
+    image: localstack/localstack:latest
+    container_name: cdc-localstack
+    restart: unless-stopped
+    environment:
+      SERVICES: cloudwatch,logs,xray,s3
+      DEBUG: 1
+      PERSISTENCE: 1
+      EAGER_SERVICE_LOADING: 1
+      DOCKER_HOST: unix:///var/run/docker.sock
+      # Enable CloudWatch and X-Ray
+      CLOUDWATCH_ENDPOINT_STRATEGY: domain
+      XRAY_ENDPOINT_STRATEGY: domain
+      # Enable Web UI
+      LOCALSTACK_HOST: localhost
+      # Enable Web UI explicitly
+      WEB_UI_PORT: 8080
+      WEB_UI_ENABLED: 1
+      # Force enable S3 for CloudWatch
+      S3_SKIP_SIGNATURE_VALIDATION: 1
+    ports:
+      - "4566:4566"  # LocalStack endpoint
+      - "8081:8080"  # LocalStack Web UI
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./init-scripts/localstack-init.sh:/etc/localstack/init/ready.d/localstack-init.sh
+    networks:
+      - cdc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
 volumes:
   postgres_data:
+    driver: local
+  localstack_data:
     driver: local
 
 networks:

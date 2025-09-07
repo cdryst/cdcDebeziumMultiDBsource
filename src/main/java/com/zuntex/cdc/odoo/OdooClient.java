@@ -27,6 +27,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 public class OdooClient {
 
@@ -109,6 +111,64 @@ public class OdooClient {
     public Integer createBom(Bom bom) throws Exception {
         Map<String, Object> bomData = PojoConverter.convertToMap(bom);
         return (Integer) execute("mrp.bom", CREATE, Collections.singletonList(bomData));
+    }
+
+    public Bom searchBomByProductIdAndCompanyId(Integer productId, Integer companyId) {
+        val domain = new ArrayList<List<?>>();
+        val productFilter = Arrays.asList("product_id", EQUALS, productId);
+        val companyFilter = Arrays.asList(COMPANY_ID, EQUALS, companyId);
+        domain.add(productFilter);
+        domain.add(companyFilter);
+
+        val context = new HashMap<String, Object>();
+        context.put(FIELDS, Arrays.asList(ID, "product_id", PRODUCT_TMPL_ID, "product_qty", "bom_line_ids", COMPANY_ID));
+        context.put(LIMIT, 1);
+
+        val result = performSearch(domain, context, "mrp.bom");
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        // Handle Odoo's array format for relational fields
+        Map<String, Object> bomData = (Map<String, Object>) result.getFirst();
+        Map<String, Object> processedBomData = new HashMap<>(bomData);
+        
+        // Extract IDs from array format [id, "name"] for relational fields
+        extractIdFromOdooArray(processedBomData, bomData, PRODUCT_TMPL_ID);
+        extractIdFromOdooArray(processedBomData, bomData, "product_id");
+        extractIdFromOdooArray(processedBomData, bomData, COMPANY_ID);
+
+        return objectMapper.convertValue(processedBomData, Bom.class);
+    }
+
+    /**
+     * Helper method to extract ID from Odoo's array format [id, "name"] for relational fields.
+     * 
+     * @param processedData The processed data map to update
+     * @param originalData The original data from Odoo
+     * @param fieldName The field name to process
+     */
+    private void extractIdFromOdooArray(Map<String, Object> processedData, Map<String, Object> originalData, String fieldName) {
+        Object fieldValue = originalData.get(fieldName);
+        if (fieldValue instanceof Object[]) {
+            Object[] fieldArray = (Object[]) fieldValue;
+            if (fieldArray.length > 0) {
+                processedData.put(fieldName, fieldArray[0]);
+            }
+        } else if (fieldValue instanceof List) {
+            List<?> fieldList = (List<?>) fieldValue;
+            if (!fieldList.isEmpty()) {
+                processedData.put(fieldName, fieldList.get(0));
+            }
+        }
+    }
+
+    public void updateBomLines(Integer bomId, List<List<Object>> newBomLineCommands) throws XmlRpcException {
+        Map<String, Object> updateData = new HashMap<>();
+        updateData.put("bom_line_ids", newBomLineCommands);
+        
+        execute("mrp.bom", WRITE, Arrays.asList(Collections.singletonList(bomId), updateData));
     }
 
     public Integer createCategory(Category category) throws Exception {
@@ -319,8 +379,34 @@ public class OdooClient {
         
         for (Object lineObj : existingAttributeLines) {
             Map<String, Object> line = (Map<String, Object>) lineObj;
-            Integer attributeId = (Integer) line.get(ATTRIBUTE_ID);
-            List<Integer> valueIds = (List<Integer>) line.get(VALUE_IDS);
+
+            Object attributeIdObj = line.get(ATTRIBUTE_ID);
+            Integer attributeId;
+            if (attributeIdObj instanceof Object[]) {
+                Object[] attributeIdArray = (Object[]) attributeIdObj;
+                attributeId = attributeIdArray.length > 0 ? (Integer) attributeIdArray[0] : null;
+            } else if (attributeIdObj instanceof List) {
+                List<?> attributeIdList = (List<?>) attributeIdObj;
+                attributeId = attributeIdList.isEmpty() ? null : (Integer) attributeIdList.getFirst();
+            } else {
+                attributeId = (Integer) attributeIdObj;
+            }
+            
+            if (attributeId == null) continue;
+
+            Object valueIdsObj = line.get(VALUE_IDS);
+            List<Integer> valueIds;
+            if (valueIdsObj instanceof Object[]) {
+                Object[] valueIdsArray = (Object[]) valueIdsObj;
+                valueIds = Arrays.stream(valueIdsArray)
+                        .filter(obj -> obj instanceof Integer)
+                        .map(obj -> (Integer) obj)
+                        .collect(Collectors.toList());
+            } else if (valueIdsObj instanceof List) {
+                valueIds = (List<Integer>) valueIdsObj;
+            } else {
+                valueIds = new ArrayList<>();
+            }
             
             if (attributeId.equals(sizeAttributeId)) {
                 existingSizeIds.addAll(valueIds);
@@ -338,21 +424,54 @@ public class OdooClient {
         mergedColorIds.addAll(newColorIds);
         
         List<List<Object>> updateCommands = new ArrayList<>();
-        
+
         if (!sizeAttributeLineId.isEmpty()) {
-            updateCommands.add(Arrays.asList(1, sizeAttributeLineId.getFirst(), Map.of(VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedSizeIds)))));
+            Set<Integer> newSizeIdsToAdd = new HashSet<>(mergedSizeIds);
+            newSizeIdsToAdd.removeAll(existingSizeIds);
+            
+            if (!newSizeIdsToAdd.isEmpty()) {
+                // Use LINK command (4) to add new values without removing existing ones
+                List<Object> valueIdsCommand = new ArrayList<>();
+                valueIdsCommand.add(4); // LINK command
+                valueIdsCommand.add(0); // placeholder
+                valueIdsCommand.addAll(newSizeIdsToAdd); // add only new IDs
+                
+                updateCommands.add(Arrays.asList(1, sizeAttributeLineId.getFirst(), Map.of(VALUE_IDS, valueIdsCommand)));
+            }
         } else if (!mergedSizeIds.isEmpty()) {
-            updateCommands.add(Arrays.asList(0, 0, Map.of(ATTRIBUTE_ID, sizeAttributeId, VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedSizeIds)))));
+            // For creating new attribute line: [0, 0, {attribute_id: id, value_ids: [6, 0, [id1, id2, ...]]}]
+            List<Object> valueIdsCommand = new ArrayList<>();
+            valueIdsCommand.add(6); // SET command for new lines is OK
+            valueIdsCommand.add(0); // placeholder
+            valueIdsCommand.addAll(mergedSizeIds); // add all IDs directly
+            
+            updateCommands.add(Arrays.asList(0, 0, Map.of(ATTRIBUTE_ID, sizeAttributeId, VALUE_IDS, valueIdsCommand)));
         }
-        
+
         if (!colorAttributeLineId.isEmpty()) {
-            updateCommands.add(Arrays.asList(1, colorAttributeLineId.getFirst(), Map.of(VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedColorIds)))));
+            Set<Integer> newColorIdsToAdd = new HashSet<>(mergedColorIds);
+            newColorIdsToAdd.removeAll(existingColorIds); // Remove already existing IDs
+            
+            if (!newColorIdsToAdd.isEmpty()) {
+                // Use LINK command (4) to add new values without removing existing ones
+                List<Object> valueIdsCommand = new ArrayList<>();
+                valueIdsCommand.add(4); // LINK command
+                valueIdsCommand.add(0); // placeholder
+                valueIdsCommand.addAll(newColorIdsToAdd); // add only new IDs
+                
+                updateCommands.add(Arrays.asList(1, colorAttributeLineId.getFirst(), Map.of(VALUE_IDS, valueIdsCommand)));
+            }
         } else if (!mergedColorIds.isEmpty()) {
-            updateCommands.add(Arrays.asList(0, 0, Map.of(ATTRIBUTE_ID, colorAttributeId, VALUE_IDS, Arrays.asList(6, 0, new ArrayList<>(mergedColorIds)))));
+            List<Object> valueIdsCommand = new ArrayList<>();
+            valueIdsCommand.add(6); // SET command for new lines is OK
+            valueIdsCommand.add(0); // placeholder
+            valueIdsCommand.addAll(mergedColorIds); // add all IDs directly
+            
+            updateCommands.add(Arrays.asList(0, 0, Map.of(ATTRIBUTE_ID, colorAttributeId, VALUE_IDS, valueIdsCommand)));
         }
         
         if (!updateCommands.isEmpty()) {
-            Map<String, Object> updateData = new HashMap<>();
+            Map<String, Object> updateData = new ConcurrentHashMap<>();
             updateData.put(ATTRIBUTE_LINE_IDS, updateCommands);
             
             execute(PRODUCT_TEMPLATE, WRITE, Arrays.asList(Collections.singletonList(templateId), updateData));
@@ -390,7 +509,7 @@ public class OdooClient {
             attributeValueDomain.add(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, templateId));
             attributeValueDomain.add(Arrays.asList(PRODUCT_ATTRIBUTE_VALUE_ID, EQUALS, attributeValueId));
             
-            Map<String, Object> attributeValueContext = new HashMap<>();
+            Map<String, Object> attributeValueContext = new ConcurrentHashMap<>();
             attributeValueContext.put(FIELDS, List.of(ID));
             
             val attributeValueResults = performSearch(attributeValueDomain, attributeValueContext, "product.template.attribute.value");
@@ -408,7 +527,7 @@ public class OdooClient {
             domain.add(Arrays.asList("product_template_attribute_value_ids", IN, Collections.singletonList(templateAttributeValueId)));
         }
         
-        Map<String, Object> context = new HashMap<>();
+        Map<String, Object> context = new ConcurrentHashMap<>();
         context.put(FIELDS, Arrays.asList(ID, NAME, DEFAULT_CODE, "product_template_attribute_value_ids", COMPANY_ID));
         
         val results = performSearch(domain, context, PRODUCT_PRODUCT);

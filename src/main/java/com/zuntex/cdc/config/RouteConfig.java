@@ -1,13 +1,15 @@
 package com.zuntex.cdc.config;
 
+import com.zuntex.cdc.observability.CdcMetricsService;
+import com.zuntex.cdc.observability.CdcTracingService;
+import com.zuntex.cdc.odoo.OdooClient;
 import com.zuntex.cdc.odoo.OdooService;
+import com.zuntex.cdc.route.CdcProcessor;
+import com.zuntex.cdc.route.DebeziumRoute;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import com.zuntex.cdc.odoo.OdooClient;
-import com.zuntex.cdc.route.CdcProcessor;
-import com.zuntex.cdc.route.DebeziumRoute;
 
 @Configuration
 public class RouteConfig {
@@ -69,12 +71,23 @@ public class RouteConfig {
     }
 
     @Bean
-    public CdcProcessor cdcProcessor(OdooService odooService) {
-        return new CdcProcessor(odooService);
+    public CdcProcessor cdcProcessor(OdooService odooService, CdcTracingService tracingService, CdcMetricsService metricsService) {
+        return new CdcProcessor(odooService, tracingService, metricsService);
     }
 
     @Bean
-    public OdooService odooService(OdooClient odooClient) {
-        return new OdooService(odooClient, odooCompanyManufactura, odooCompanyComercial);
+    public OdooService odooService(OdooClient odooClient, CdcTracingService tracingService, CdcMetricsService metricsService) {
+        return new OdooService(odooClient, odooCompanyManufactura, odooCompanyComercial, tracingService, metricsService);
     }
+
+    @Bean
+    public CdcMetricsService metricsService(MeterRegistry meterRegistry) {
+        return new CdcMetricsService(meterRegistry);
+    }
+
+    @Bean
+    public CdcTracingService tracingService() {
+        return new CdcTracingService();
+    }
+
 }

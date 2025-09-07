@@ -12,32 +12,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProductTemplate {
-//  {
-//                          "name": "%s",
-//                          "type": "consu",
-//                          "categ_id": 5,
-//                          "uom_id": 1,
-//                          "company_id": %s,
-//                          "attribute_line_ids": [
-//                            [
-//                              0,
-//                              0,
-//                              {
-//                                "attribute_id": %s,
-//                                "value_ids": [[6, 0, %s]]
-//                              }
-//                            ],
-//                            [
-//                              0,
-//                              0,
-//                              {
-//                                "attribute_id": %s,
-//                                "value_ids": [[6, 0, %s]]
-//                              }
-//                            ]
-//                          ]
-//                        }
-    private Integer id;
+     private Integer id;
     private String name;
     private String type;
     private Integer uom_id;
