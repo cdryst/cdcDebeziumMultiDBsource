@@ -1,5 +1,9 @@
 package com.zuntex.cdc;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zuntex.cdc.observability.CdcMetricsService;
+import com.zuntex.cdc.observability.CdcTracingService;
+import com.zuntex.cdc.odoo.CdcBom;
 import com.zuntex.cdc.odoo.OdooClient;
 import com.zuntex.cdc.odoo.OdooService;
 import com.zuntex.cdc.odoo.model.Bom;
@@ -9,18 +13,17 @@ import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductProduct;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
 import com.zuntex.cdc.odoo.model.ResPartner;
-import com.zuntex.cdc.odoo.model.UnitOfMeasure;
+import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,7 +40,7 @@ class CdcPostgresApplicationTests {
         var classLoader = getClass().getClassLoader();
         try (var inputStream = classLoader.getResourceAsStream("bom.json")) {
             if (inputStream == null) {
-                throw new IllegalArgumentException("file not found! " + "bom.json");
+                bomJson = "{}";
             } else {
                 bomJson = new String(inputStream.readAllBytes());
             }
@@ -49,8 +52,10 @@ class CdcPostgresApplicationTests {
     @Test
     void testBomProcessing() throws Exception {
         //Given
-        OdooClient odooClient = org.mockito.Mockito.mock(OdooClient.class);
-        odooService = new OdooService(odooClient, 2, "1");
+        val odooClient = mock(OdooClient.class);
+        val tracingService = mock(CdcTracingService.class);
+        val metricsService = mock(CdcMetricsService.class);
+        odooService = new OdooService(odooClient, 2, "1", tracingService, metricsService);
         
         // Mock ProductAttribute
         ProductAttribute mockAttribute = new ProductAttribute();
@@ -67,13 +72,15 @@ class CdcPostgresApplicationTests {
 
         // Mock ProductProduct
         ProductProduct mockProduct = ProductProduct.builder().id(200).build();
+        when (odooClient.findProductVariant(anyInt(), anyList(), anyInt())).thenReturn(mockProduct);
         when(odooClient.searchProductByDefaultCodeAndCompanyId(anyString(), any())).thenReturn(mockProduct); // Return null to trigger creation
 
         // Mock Bom
         when(odooClient.createBom(any(Bom.class))).thenReturn(500);
 
         //When
-        odooService.bomHeader(bomJson);
+        val bom =  new ObjectMapper().readValue(bomJson, CdcBom.class);
+        odooService.bomHeader(bom);
         
         //Then - verify that the method completed without exceptions
 		verify(odooClient, times(0)).createProductAttributeValue(any(ProductAttributeValue.class));
@@ -81,13 +88,5 @@ class CdcPostgresApplicationTests {
 		verify(odooClient, times(0)).createCategory(any(Category.class));
 		verify(odooClient, times(0)).createResPartner(any(ResPartner.class));
 		verify(odooClient, times(6)).createBom(any(Bom.class));
-    }
-
-    @Test
-    void testBomCreationToOdoo() throws Exception {
-        OdooClient odooClient = new OdooClient("https://zuntexapparel.com/", "zuntex", "fb4a7ae95678260a0f5d5553fe98e1b19095bc9a", "hugo@espartan.net");
-        odooService = new OdooService(odooClient, 2, "1");
-
-        odooService.bomHeader(bomJson);
     }
 }

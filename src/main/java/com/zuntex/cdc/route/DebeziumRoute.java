@@ -33,17 +33,14 @@ public class DebeziumRoute extends RouteBuilder {
     }
 
     @Override
-    public void configure() throws Exception {
-    	
-    	
+    public void configure() {
+
     	var routeConfig = String.format("""
                 debezium-postgres:dbz-postgres?offsetStorageFileName=%s&databaseHostName=%s&databaseUser=%s&databasePassword=%s&databaseDbname=%s&pluginName=pgoutput&topicPrefix=%s&databasePort=%s&snapshotMode=never&schemaIncludeList=%s&tableIncludeList=%s""",
                 offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList);   	
     	
         from(routeConfig)
                 .routeId("cdc-postgres-route")
-                .log("EVENTO DEBEZIUM: ${body}")
-                .log("Tabla detectada: ${headers.CamelDebeziumSourceMetadata[table]}")
                 .process(cdcProcessor);
 
     }
