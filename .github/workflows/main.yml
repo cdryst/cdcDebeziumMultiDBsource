@@ -71,14 +71,14 @@ jobs:
             OFFSET_STORAGE_FILE_NAME=offsetStorage.dat
             DB_PORT=5432
             SCHEMA_INCLUDE_LIST=public
-            DB_NAME=costing2
+            DB_NAME=${{ env.DB_NAME }}
             TABLE_INCLUDE_LIST=public.clients_client,public.materials_materialp,public.bom_header_bom,public.materials_masterthread_material,public.bom_header_style,public.materials_masterthreadcode
             DB_HOST=${{ secrets.DB_HOST }}
             ODOO_COMPANY_MANUFACTURA=2
             ODOO_TOKEN=${{ secrets.ODOO_TOKEN }}
             ODOO_COMPANY_COMERCIAL=1
             ODOO_USERNAME=${{ secrets.ODOO_USERNAME }}
-            DB_USERNAME=postgres
+            DB_USERNAME=${{ secrets.DB_USERNAME }}
             ODOO_PASSWORD=${{ secrets.ODOO_PASSWORD }}
             TOPIC_PREFIX=fenix
             ODOO_DB=zuntex
