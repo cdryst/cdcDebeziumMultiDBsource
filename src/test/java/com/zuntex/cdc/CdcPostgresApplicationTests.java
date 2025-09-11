@@ -5,7 +5,7 @@ import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
 import com.zuntex.cdc.odoo.CdcFenix;
 import com.zuntex.cdc.odoo.service.OdooClient;
-import com.zuntex.cdc.odoo.service.OdooService;
+import com.zuntex.cdc.odoo.service.OdooFenixService;
 import com.zuntex.cdc.odoo.model.Bom;
 import com.zuntex.cdc.odoo.model.Category;
 import com.zuntex.cdc.odoo.model.ProductAttribute;
@@ -33,7 +33,7 @@ class CdcPostgresApplicationTests {
 
     String bomJson;
 
-    OdooService odooService;
+    OdooFenixService odooFenixService;
 
     @BeforeEach
     void setUp() {
@@ -55,7 +55,7 @@ class CdcPostgresApplicationTests {
         val odooClient = mock(OdooClient.class);
         val tracingService = mock(CdcTracingService.class);
         val metricsService = mock(CdcMetricsService.class);
-        odooService = new OdooService(odooClient, 2, "1", tracingService, metricsService);
+        odooFenixService = new OdooFenixService(odooClient, 2, "1", tracingService, metricsService);
         
         // Mock ProductAttribute
         ProductAttribute mockAttribute = ProductAttribute.builder().id(1).build();
@@ -79,7 +79,7 @@ class CdcPostgresApplicationTests {
 
         //When
         val bom =  new ObjectMapper().readValue(bomJson, CdcFenix.class);
-        odooService.bomHeader(bom);
+        odooFenixService.bomHeader(bom);
         
         //Then - verify that the method completed without exceptions
 		verify(odooClient, times(0)).createProductAttributeValue(any(ProductAttributeValue.class));

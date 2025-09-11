@@ -1,8 +1,6 @@
 package com.zuntex.cdc.odoo.service;
 
 import com.amazonaws.xray.AWSXRay;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
 import com.zuntex.cdc.odoo.BomLine;
@@ -13,6 +11,7 @@ import com.zuntex.cdc.odoo.PoHeader;
 import com.zuntex.cdc.odoo.model.Category;
 import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
+import com.zuntex.cdc.odoo.model.PurchaseOrder;
 import com.zuntex.cdc.odoo.model.ResPartner;
 import io.micrometer.core.annotation.Timed;
 import lombok.val;
@@ -28,9 +27,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-public class OdooService {
+public class OdooFenixService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(OdooService.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(OdooFenixService.class);
 
     public static final String SIZE = "talla";
     public static final String COLOR = "color";
@@ -38,19 +37,16 @@ public class OdooService {
     private final Integer factoryId;
     private final String apparelId;
     private final OdooClient odooClient;
-    private final ObjectMapper objectMapper;
     private final CdcTracingService tracingService;
     private final CdcMetricsService metricsService;
 
-    public OdooService(OdooClient odooClient, Integer factoryId, String apparelId,
-                       CdcTracingService tracingService, CdcMetricsService metricsService) {
+    public OdooFenixService(OdooClient odooClient, Integer factoryId, String apparelId,
+                            CdcTracingService tracingService, CdcMetricsService metricsService) {
         this.odooClient = odooClient;
         this.factoryId = factoryId;
         this.apparelId = apparelId;
         this.tracingService = tracingService;
         this.metricsService = metricsService;
-        this.objectMapper = new ObjectMapper();
-        this.objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     }
 
     @Timed(value = "odoo.operation.time",
@@ -114,8 +110,6 @@ public class OdooService {
 
         odooClient.createProductTemplate(product);
 
-        // After creating the template, we need to find the ProductProduct variant
-        // For materials without variants, there should be only one variant
         val productVariant = odooClient.searchProductByDefaultCodeAndCompanyId(defaultCode, factoryId);
 
         if (productVariant == null) {
@@ -162,6 +156,20 @@ public class OdooService {
 
     public Integer newBOM(Integer productId, Integer productTemplateId, List<BomLine> bomLines) throws Exception {
 
+        val bomLineCommands = createBomHeader(bomLines);
+
+        val bom = com.zuntex.cdc.odoo.model.Bom.builder()
+                .product_id(productId)
+                .product_tmpl_id(productTemplateId)
+                .product_qty(1.0)
+                .bom_line_ids(bomLineCommands)
+                .company_id(this.factoryId)
+                .build();
+
+        return odooClient.createBom(bom);
+    }
+
+    private List<List<Object>> createBomHeader(List<BomLine> bomLines) {
         List<List<Object>> bomLineCommands = new ArrayList<>();
         for (BomLine bomLine : bomLines) {
             List<Object> bomLineCommand = Arrays.asList(
@@ -173,16 +181,7 @@ public class OdooService {
             );
             bomLineCommands.add(bomLineCommand);
         }
-
-        val bom = com.zuntex.cdc.odoo.model.Bom.builder()
-                .product_id(productId)
-                .product_tmpl_id(productTemplateId)
-                .product_qty(1.0)
-                .bom_line_ids(bomLineCommands)
-                .company_id(this.factoryId)
-                .build();
-
-        return odooClient.createBom(bom);
+        return bomLineCommands;
     }
 
     public Integer createOrUpdateBOM(Integer productId, Integer productTemplateId, List<BomLine> bomLines) throws Exception {
@@ -203,17 +202,7 @@ public class OdooService {
 
     private Integer mergeBomLines(Integer existingBomId, List<BomLine> newBomLines) throws Exception {
         // Create commands to add new BOM lines to existing BOM
-        List<List<Object>> newBomLineCommands = new ArrayList<>();
-        for (BomLine bomLine : newBomLines) {
-            List<Object> bomLineCommand = Arrays.asList(
-                    0, 0, // Create new line
-                    Map.of(
-                            "product_id", bomLine.getProduct_id(),
-                            "product_qty", bomLine.getProduct_qty() != null ? bomLine.getProduct_qty().doubleValue() : 0.0
-                    )
-            );
-            newBomLineCommands.add(bomLineCommand);
-        }
+        val newBomLineCommands = createBomHeader(newBomLines);
 
         // Update the existing BOM with new lines
         odooClient.updateBomLines(existingBomId, newBomLineCommands);
@@ -644,15 +633,15 @@ public class OdooService {
             }
 
             // Create purchase order
-            Map<String, Object> purchaseOrderData = Map.of(
-                    "partner_id", customerId,
-                    "company_id", this.apparelId,
-                    "currency_id", 1, // Default currency
-                    "order_line", purchaseOrderLines,
-                    "origin", "CDC-" + poHeader.externalId
-            );
+            PurchaseOrder purchaseOrder = PurchaseOrder.builder()
+                    .partner_id(customerId)
+                    .company_id(Integer.valueOf(this.apparelId))
+                    .currency_id(1) // Default currency
+                    .order_line(purchaseOrderLines)
+                    .origin("CDC-" + poHeader.externalId)
+                    .build();
 
-            Integer purchaseOrderId = odooClient.createPurchaseOrder(purchaseOrderData);
+            Integer purchaseOrderId = odooClient.createPurchaseOrder(purchaseOrder);
 
             tracingService.addBusinessContext(styleName, Map.of(
                     "purchase_order_created", true,

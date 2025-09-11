@@ -3,7 +3,7 @@ package com.zuntex.cdc.config;
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
 import com.zuntex.cdc.odoo.service.OdooClient;
-import com.zuntex.cdc.odoo.service.OdooService;
+import com.zuntex.cdc.odoo.service.OdooFenixService;
 import com.zuntex.cdc.route.CdcProcessor;
 import com.zuntex.cdc.route.DebeziumRoute;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -71,13 +71,13 @@ public class RouteConfig {
     }
 
     @Bean
-    public CdcProcessor cdcProcessor(OdooService odooService, CdcTracingService tracingService, CdcMetricsService metricsService) {
-        return new CdcProcessor(odooService, tracingService, metricsService);
+    public CdcProcessor cdcProcessor(OdooFenixService odooFenixService, CdcTracingService tracingService, CdcMetricsService metricsService) {
+        return new CdcProcessor(odooFenixService, tracingService, metricsService);
     }
 
     @Bean
-    public OdooService odooService(OdooClient odooClient, CdcTracingService tracingService, CdcMetricsService metricsService) {
-        return new OdooService(odooClient, odooCompanyManufactura, odooCompanyComercial, tracingService, metricsService);
+    public OdooFenixService odooService(OdooClient odooClient, CdcTracingService tracingService, CdcMetricsService metricsService) {
+        return new OdooFenixService(odooClient, odooCompanyManufactura, odooCompanyComercial, tracingService, metricsService);
     }
 
     @Bean

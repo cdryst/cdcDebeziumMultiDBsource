@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
 import com.zuntex.cdc.odoo.CdcFenix;
-import com.zuntex.cdc.odoo.service.OdooService;
+import com.zuntex.cdc.odoo.service.OdooFenixService;
 import io.micrometer.core.annotation.Timed;
 import lombok.val;
 import org.apache.camel.Exchange;
@@ -22,13 +22,13 @@ public class CdcProcessor implements Processor {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CdcProcessor.class);
 
-    private final OdooService odooService;
+    private final OdooFenixService odooFenixService;
     private final CdcTracingService tracingService;
     private final CdcMetricsService metricsService;
     private final ObjectMapper objectMapper;
 
-    public CdcProcessor(OdooService odooService, CdcTracingService tracingService, CdcMetricsService metricsService) {
-        this.odooService = odooService;
+    public CdcProcessor(OdooFenixService odooFenixService, CdcTracingService tracingService, CdcMetricsService metricsService) {
+        this.odooFenixService = odooFenixService;
         this.tracingService = tracingService;
         this.metricsService = metricsService;
         this.objectMapper = new ObjectMapper();
@@ -135,7 +135,7 @@ public class CdcProcessor implements Processor {
             val jsonData = body.get("json_data").toString();
             val cdcRoot = objectMapper.readValue(jsonData, CdcFenix.class);
 
-            odooService.bomHeader(cdcRoot);
+            odooFenixService.bomHeader(cdcRoot);
             metricsService.recordOdooOperationSuccess("process_bom_header", recordId);
 
             LOGGER.info("Successfully processed BOM header for record {}", recordId);
@@ -173,7 +173,7 @@ public class CdcProcessor implements Processor {
             val jsonData = body.get("json_data").toString();
             val cdcRoot = objectMapper.readValue(jsonData, CdcFenix.class);
 
-            odooService.processPurchaseOrders(cdcRoot);
+            odooFenixService.processPurchaseOrders(cdcRoot);
             metricsService.recordOdooOperationSuccess("process_po", recordId);
 
             LOGGER.info("Successfully processed PO for record {}", recordId);
