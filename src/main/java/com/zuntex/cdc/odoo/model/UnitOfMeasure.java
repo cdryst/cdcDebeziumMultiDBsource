@@ -1,10 +1,21 @@
 package com.zuntex.cdc.odoo.model;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class UnitOfMeasure {
-    private Integer id;
-    private String name;
-    private String company_id;
+/**
+ * Immutable record for UnitOfMeasure data.
+ * Maintains exact field names for Odoo compatibility.
+ */
+@Builder
+public record UnitOfMeasure(
+    Integer id,
+    String name,
+    String company_id
+) {
+    /**
+     * Default constructor for Jackson deserialization
+     */
+    public UnitOfMeasure() {
+        this(null, null, null);
+    }
 }

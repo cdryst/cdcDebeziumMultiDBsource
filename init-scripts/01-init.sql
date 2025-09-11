@@ -37,6 +37,17 @@ CREATE TABLE IF NOT EXISTS bom_header_bom (
     json_data JSONB NOT NULL
 );
 
+create table po_po
+(
+    id                     bigserial primary key,
+    po_number              varchar(255)             not null,
+    clients_delivery_place varchar(255),
+    path_to_po             varchar(255),
+    status                 varchar(3)               not null,
+    json_data              jsonb
+);
+
+
 -- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_clients_client_email ON clients_client(email);
 CREATE INDEX IF NOT EXISTS idx_bom_version ON bom(version);

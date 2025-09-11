@@ -1,4 +1,4 @@
-package com.zuntex.cdc.odoo;
+package com.zuntex.cdc.odoo.service;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -537,5 +537,34 @@ public class OdooClient {
         }
         
         return objectMapper.convertValue(results.getFirst(), ProductProduct.class);
+    }
+
+    public Integer createPurchaseOrder(Map<String, Object> purchaseOrderData) throws Exception {
+        return (Integer) execute("purchase.order", CREATE, Collections.singletonList(purchaseOrderData));
+    }
+
+    public ResPartner searchCustomerByName(String customerName) {
+        // Criteria
+        val domain = new ArrayList<List<?>>();
+        val nameFilter = Arrays.asList(NAME, ILIKE, customerName);
+        domain.add(nameFilter);
+
+        // Projection and limit
+        val context = new HashMap<String, Object>();
+        context.put(FIELDS, Arrays.asList(ID, NAME));
+        context.put(LIMIT, 1);
+
+        val result = performSearch(domain, context, RES_PARTNER);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
+        }
+
+        return objectMapper.convertValue(result.getFirst(), ResPartner.class);
+    }
+
+    public Integer createCustomer(ResPartner customer) throws IllegalAccessException, XmlRpcException {
+        Map<String, Object> customerData = PojoConverter.convertToMap(customer);
+        return (Integer) execute(RES_PARTNER, CREATE, Collections.singletonList(customerData));
     }
 }

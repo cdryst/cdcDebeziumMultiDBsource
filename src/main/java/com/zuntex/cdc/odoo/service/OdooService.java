@@ -1,25 +1,31 @@
-package com.zuntex.cdc.odoo;
+package com.zuntex.cdc.odoo.service;
 
 import com.amazonaws.xray.AWSXRay;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zuntex.cdc.observability.CdcMetricsService;
+import com.zuntex.cdc.observability.CdcTracingService;
+import com.zuntex.cdc.odoo.BomLine;
+import com.zuntex.cdc.odoo.CdcFenix;
+import com.zuntex.cdc.odoo.ColorVariant;
+import com.zuntex.cdc.odoo.Customer;
+import com.zuntex.cdc.odoo.PoHeader;
 import com.zuntex.cdc.odoo.model.Category;
 import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
 import com.zuntex.cdc.odoo.model.ResPartner;
-import com.zuntex.cdc.observability.CdcTracingService;
-import com.zuntex.cdc.observability.CdcMetricsService;
+import io.micrometer.core.annotation.Timed;
 import lombok.val;
 import org.apache.xmlrpc.XmlRpcException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import io.micrometer.core.annotation.Timed;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public class OdooService {
@@ -36,8 +42,8 @@ public class OdooService {
     private final CdcTracingService tracingService;
     private final CdcMetricsService metricsService;
 
-    public OdooService(OdooClient odooClient, Integer factoryId, String apparelId, 
-                      CdcTracingService tracingService, CdcMetricsService metricsService) {
+    public OdooService(OdooClient odooClient, Integer factoryId, String apparelId,
+                       CdcTracingService tracingService, CdcMetricsService metricsService) {
         this.odooClient = odooClient;
         this.factoryId = factoryId;
         this.apparelId = apparelId;
@@ -48,16 +54,16 @@ public class OdooService {
     }
 
     @Timed(value = "odoo.operation.time",
-           description = "Time taken for Odoo material search operations",
-           extraTags = {"operation", "search_material", "service", "cdc-postgres"})
+            description = "Time taken for Odoo material search operations",
+            extraTags = {"operation", "search_material", "service", "cdc-postgres"})
     public Integer searchMaterialByCode(String filterValue) {
         val product = odooClient.searchProductByDefaultCodeAndCompanyId(filterValue, this.factoryId);
-        return product != null ? product.getId() : null;
+        return product != null ? product.id() : null;
     }
 
     @Timed(value = "odoo.operation.time",
-           description = "Time taken for Odoo category creation operations",
-           extraTags = {"operation", "create_category", "service", "cdc-postgres"})
+            description = "Time taken for Odoo category creation operations",
+            extraTags = {"operation", "create_category", "service", "cdc-postgres"})
     public Integer newCategoryThread(String value) throws Exception {
         val category = Category.builder()
                 .name(value)
@@ -68,16 +74,16 @@ public class OdooService {
     }
 
     @Timed(value = "odoo.operation.time",
-           description = "Time taken for Odoo category search operations",
-           extraTags = {"operation", "search_category", "service", "cdc-postgres"})
+            description = "Time taken for Odoo category search operations",
+            extraTags = {"operation", "search_category", "service", "cdc-postgres"})
     public Integer searchCategoryThread(String filterValue) {
         val category = odooClient.searchCategoryByNameAndCompanyId(filterValue, this.factoryId);
-        return category != null ? category.getId() : null;
+        return category != null ? category.id() : null;
     }
 
     public Integer searchSupplier(String filterValue) {
         val supplier = odooClient.searchSupplierByNameAndCompanyId(filterValue, this.factoryId);
-        return supplier != null ? supplier.getId() : null;
+        return supplier != null ? supplier.id() : null;
     }
 
     public Integer newVendor(String name) throws Exception {
@@ -116,23 +122,23 @@ public class OdooService {
             throw new RuntimeException("Failed to find ProductProduct variant for default_code: " + defaultCode + " after creating ProductTemplate");
         }
 
-        return productVariant.getId();
+        return productVariant.id();
     }
 
     public Integer searchUnitOfMeasure(String filterValue) {
         val uom = odooClient.searchUomByNameAndCompanyId(filterValue
                 , this.factoryId);
-        return uom != null ? uom.getId() : null;
+        return uom != null ? uom.id() : null;
     }
 
     public Integer getProductAttributeIdByName(String filterValue) {
         val variant = odooClient.searchProductAttributeByName(filterValue);
-        return variant != null ? variant.getId() : null;
+        return variant != null ? variant.id() : null;
     }
 
     public Integer searchIdValueVariant(String filterValue, String idVariant) {
         val variant = odooClient.searchProductAttributeValueByNameAndAttributeId(filterValue, Integer.valueOf(idVariant));
-        return variant != null ? variant.getId() : null;
+        return variant != null ? variant.id() : null;
     }
 
     public Integer newVariantMaterial(String name, Integer attributeId) throws Exception {
@@ -151,7 +157,7 @@ public class OdooService {
                         idColor),
                 this.factoryId);
 
-        return product != null ? product.getId() : null;
+        return product != null ? product.id() : null;
     }
 
     public Integer newBOM(Integer productId, Integer productTemplateId, List<BomLine> bomLines) throws Exception {
@@ -183,11 +189,11 @@ public class OdooService {
         // Check if BOM already exists for this product variant
         LOGGER.debug("Searching for existing BOM for product_id: {} and company_id: {}", productId, this.factoryId);
         val existingBom = odooClient.searchBomByProductIdAndCompanyId(productId, this.factoryId);
-        
+
         if (existingBom != null) {
-            LOGGER.info("Found existing BOM with ID: {} for product_id: {}, merging new lines", existingBom.getId(), productId);
+            LOGGER.info("Found existing BOM with ID: {} for product_id: {}, merging new lines", existingBom.id(), productId);
             // BOM exists, merge the new lines with existing ones
-            return mergeBomLines(existingBom.getId(), bomLines);
+            return mergeBomLines(existingBom.id(), bomLines);
         } else {
             LOGGER.info("No existing BOM found for product_id: {}, creating new BOM", productId);
             // BOM doesn't exist, create a new one
@@ -215,21 +221,21 @@ public class OdooService {
     }
 
     @Timed(value = "odoo.bom.processing.time",
-           description = "Time taken to process BOM headers in Odoo",
-           extraTags = {"operation", "process_bom_header", "service", "cdc-postgres"})
-    public void bomHeader(CdcBom root) throws Exception {
+            description = "Time taken to process BOM headers in Odoo",
+            extraTags = {"operation", "process_bom_header", "service", "cdc-postgres"})
+    public void bomHeader(CdcFenix root) throws Exception {
         // Add business context at start
-        String styleName = root.customer.name + " " + root.style.name;
+        String styleName = root.customer().name + " " + root.style().name;
         metricsService.recordOdooOperationSuccess("bom_header_start", styleName);
-        
+
         // Add business context for tracing
         tracingService.addBusinessContext(styleName, Map.of(
-            "customer_name", root.customer.name,
-            "style_name", root.style.name,
-            "color_count", root.style.colors.size(),
-            "entity_type", "bom_header"
+                "customer_name", root.customer().name,
+                "style_name", root.style().name,
+                "color_count", root.style().colors.size(),
+                "entity_type", "bom_header"
         ));
-        
+
         val attributeSizeId = this.getProductAttributeIdByName(SIZE);
         val attributeColorId = this.getProductAttributeIdByName(COLOR);
 
@@ -242,29 +248,29 @@ public class OdooService {
 
         // Add tracing for attribute resolution
         tracingService.addBusinessContext(styleName, Map.of(
-            "size_attribute_id", attributeSizeId,
-            "color_attribute_id", attributeColorId
+                "size_attribute_id", attributeSizeId,
+                "color_attribute_id", attributeColorId
         ));
 
         Integer productTemplateId = searchProductTemplateByNameAndCompanyId(styleName, this.factoryId);
 
         // Add tracing for product template search
         tracingService.addBusinessContext(styleName, Map.of(
-            "product_template_exists", productTemplateId != null,
-            "product_template_id", productTemplateId != null ? productTemplateId : "new"
+                "product_template_exists", productTemplateId != null,
+                "product_template_id", productTemplateId != null ? productTemplateId : "new"
         ));
 
         Set<Integer> allSizeIds = new HashSet<>();
         Set<Integer> allColorIds = new HashSet<>();
 
-        for (ColorVariant colorVariant : root.style.colors) {
+        for (ColorVariant colorVariant : root.style().colors) {
             // Add tracing for each color variant processing
             tracingService.addBusinessContext(styleName, Map.of(
-                "processing_variant", colorVariant.size + "_" + colorVariant.color,
-                "variant_size", colorVariant.size,
-                "variant_color", colorVariant.color
+                    "processing_variant", colorVariant.size + "_" + colorVariant.color,
+                    "variant_size", colorVariant.size,
+                    "variant_color", colorVariant.color
             ));
-            
+
             Integer sizeId = this.searchIdValueVariant(colorVariant.size, attributeSizeId.toString());
             Integer colorId = this.searchIdValueVariant(colorVariant.color, attributeColorId.toString());
 
@@ -292,8 +298,8 @@ public class OdooService {
 
         // Add tracing for attribute lines preparation
         tracingService.addBusinessContext(styleName, Map.of(
-            "total_size_variants", allSizeIds.size(),
-            "total_color_variants", allColorIds.size()
+                "total_size_variants", allSizeIds.size(),
+                "total_color_variants", allColorIds.size()
         ));
 
         List<List<Object>> attributeLines = new ArrayList<>();
@@ -326,7 +332,7 @@ public class OdooService {
                 subsegment.putMetadata("odoo", "operation", "create_product_template");
                 subsegment.putMetadata("odoo", "record_id", styleName);
                 subsegment.putMetadata("business", "template_name", styleName);
-                
+
                 val finishedProductTemplate = ProductTemplate.builder()
                         .name(styleName)
                         .type(CONSU)
@@ -337,10 +343,10 @@ public class OdooService {
                         .build();
 
                 productTemplateId = odooClient.createProductTemplate(finishedProductTemplate);
-                
+
                 // Add tracing for successful template creation
                 tracingService.addBusinessContext(styleName, Map.of(
-                    "new_product_template_id", productTemplateId
+                        "new_product_template_id", productTemplateId
                 ));
             }
         } else {
@@ -356,13 +362,13 @@ public class OdooService {
         // After successful template creation/update
         metricsService.recordOdooOperationSuccess("product_template_created", styleName);
 
-        for (ColorVariant colorVariant : root.style.colors) {
+        for (ColorVariant colorVariant : root.style().colors) {
             // Add tracing for each BOM processing
             tracingService.addBusinessContext(styleName, Map.of(
-                "processing_bom_for", colorVariant.size + "_" + colorVariant.color,
-                "bom_has_lines", colorVariant.bom != null && colorVariant.bom.type != null && colorVariant.bom.type.lines != null
+                    "processing_bom_for", colorVariant.size + "_" + colorVariant.color,
+                    "bom_has_lines", colorVariant.bom != null && colorVariant.bom.type != null && colorVariant.bom.type.lines != null
             ));
-            
+
             Integer sizeId = this.searchIdValueVariant(colorVariant.size, attributeSizeId.toString());
             Integer colorId = this.searchIdValueVariant(colorVariant.color, attributeColorId.toString());
 
@@ -385,9 +391,9 @@ public class OdooService {
 
             // Add tracing for product variant resolution
             tracingService.addBusinessContext(styleName, Map.of(
-                "product_variant_id", finishedProductId,
-                "variant_size_id", sizeId,
-                "variant_color_id", colorId
+                    "product_variant_id", finishedProductId,
+                    "variant_size_id", sizeId,
+                    "variant_color_id", colorId
             ));
 
             if (colorVariant.bom != null && colorVariant.bom.type != null) {
@@ -395,17 +401,17 @@ public class OdooService {
                 if (colorVariant.bom.type.lines != null) {
                     // Add tracing for BOM lines processing
                     tracingService.addBusinessContext(styleName, Map.of(
-                        "bom_lines_count", colorVariant.bom.type.lines.size()
+                            "bom_lines_count", colorVariant.bom.type.lines.size()
                     ));
-                    
+
                     for (BomLine line : colorVariant.bom.type.lines) {
                         // Add tracing for each BOM line processing
                         tracingService.addBusinessContext(styleName, Map.of(
-                            "processing_bom_line", line.default_code,
-                            "line_name", line.name,
-                            "line_vendor", line.vendor
+                                "processing_bom_line", line.default_code,
+                                "line_name", line.name,
+                                "line_vendor", line.vendor
                         ));
-                        
+
                         Integer idMaterialOdoo = this.searchMaterialByCode(line.default_code);
                         if (idMaterialOdoo == null) {
                             // Add tracing for new material creation
@@ -414,7 +420,7 @@ public class OdooService {
                                 subsegment.putMetadata("odoo", "record_id", styleName);
                                 subsegment.putMetadata("business", "material_code", line.default_code);
                                 subsegment.putMetadata("business", "material_name", line.name);
-                                
+
                                 Integer idCategoriaHilo = this.searchCategoryThread(line.master_id);
                                 if (idCategoriaHilo == null) {
                                     idCategoriaHilo = this.newCategoryThread(line.master_id);
@@ -441,14 +447,14 @@ public class OdooService {
                         subsegment.putMetadata("odoo", "record_id", styleName);
                         subsegment.putMetadata("business", "variant", colorVariant.size + "_" + colorVariant.color);
                         subsegment.putMetadata("business", "finished_product_id", finishedProductId);
-                        
+
                         Integer bomId = this.createOrUpdateBOM(finishedProductId, productTemplateId, colorVariant.bom.type.lines);
-                        
+
                         // Add tracing for successful BOM creation/update
                         tracingService.addBusinessContext(styleName, Map.of(
-                            "bom_processed_for_variant", colorVariant.size + "_" + colorVariant.color,
-                            "finished_product_id", finishedProductId,
-                            "bom_id", bomId
+                                "bom_processed_for_variant", colorVariant.size + "_" + colorVariant.color,
+                                "finished_product_id", finishedProductId,
+                                "bom_id", bomId
                         ));
                     }
                 }
@@ -464,6 +470,207 @@ public class OdooService {
 
     private Integer searchProductTemplateByNameAndCompanyId(String styleName, Integer factoryId) {
         val productTemplate = odooClient.searchProductTemplateByNameAndCompanyId(styleName, factoryId);
-        return productTemplate != null ? productTemplate.getId() : null;
+        return productTemplate != null ? productTemplate.id() : null;
+    }
+
+    @Timed(value = "odoo.operation.time",
+            description = "Time taken for Odoo purchase order processing operations",
+            extraTags = {"operation", "process_purchase_orders", "service", "cdc-postgres"})
+    public void processPurchaseOrders(CdcFenix cdcRoot) {
+        // Add business context at start
+        String styleName = cdcRoot.customer().name + " " + cdcRoot.style().name;
+        metricsService.recordOdooOperationSuccess("purchase_order_start", styleName);
+
+        // Add business context for tracing
+        tracingService.addBusinessContext(styleName, Map.of(
+                "customer_name", cdcRoot.customer().name,
+                "style_name", cdcRoot.style().name,
+                "po_count", cdcRoot.style().cpos != null ? cdcRoot.style().cpos.size() : 0,
+                "entity_type", "purchase_order"
+        ));
+
+        // 1. Find or create customer
+        Integer customerId = findOrCreateCustomer(cdcRoot.customer(), styleName);
+        if (customerId == null) {
+            LOGGER.error("Failed to find or create customer: {}", cdcRoot.customer().name);
+            metricsService.recordOdooOperationFailed("customer_not_found", styleName, null);
+            return;
+        }
+
+        // 2. Find product template
+        Integer productTemplateId = searchProductTemplateByNameAndCompanyId(styleName, this.factoryId);
+        if (productTemplateId == null) {
+            LOGGER.error("Product template not found for style: {}", styleName);
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "error", "product_template_not_found",
+                    "style_name", styleName
+            ));
+            metricsService.recordOdooOperationFailed("product_template_not_found", styleName, null);
+            return;
+        }
+
+        // 3. Process each purchase order header
+        Optional.ofNullable(cdcRoot.style().cpos)
+                .stream()
+                .flatMap(List::stream)
+                .forEach(poHeader ->
+                        processPurchaseOrderHeader(cdcRoot.customer(), poHeader, customerId, productTemplateId, styleName)
+                );
+
+        metricsService.recordOdooOperationSuccess("purchase_orders_completed", styleName);
+
+    }
+
+    private Integer findOrCreateCustomer(Customer customer, String styleName) {
+        try (val subsegment = AWSXRay.beginSubsegment("Odoo-find_or_create_customer")) {
+            subsegment.putMetadata("odoo", "operation", "find_or_create_customer");
+            subsegment.putMetadata("odoo", "record_id", styleName);
+            subsegment.putMetadata("business", "customer_name", customer.name);
+
+            val existingCustomer = odooClient.searchCustomerByName(customer.name);
+
+            if (existingCustomer != null) {
+                tracingService.addBusinessContext(styleName, Map.of(
+                        "customer_found", true,
+                        "customer_id", existingCustomer.id()
+                ));
+                return existingCustomer.id();
+            }
+
+            // Create new customer
+            val newCustomer = ResPartner.builder()
+                    .name(customer.name)
+                    .build();
+
+            Integer customerId = odooClient.createCustomer(newCustomer);
+
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "customer_created", true,
+                    "customer_id", customerId
+            ));
+
+            return customerId;
+        } catch (Exception e) {
+            LOGGER.error("Error finding or creating customer: {}", customer.name, e);
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "customer_error", e.getMessage()
+            ));
+            return null;
+        }
+    }
+
+    private void processPurchaseOrderHeader(Customer customer, PoHeader poHeader
+            , Integer customerId, Integer productTemplateId, String styleName) {
+        try (val subsegment = AWSXRay.beginSubsegment("Odoo-process_po_header")) {
+            subsegment.putMetadata("odoo", "operation", "process_po_header");
+            subsegment.putMetadata("odoo", "record_id", styleName);
+            subsegment.putMetadata("business", "po_external_id", poHeader.externalId);
+
+            // Get attribute IDs using existing methods
+            val attributeSizeId = this.getProductAttributeIdByName(SIZE);
+            val attributeColorId = this.getProductAttributeIdByName(COLOR);
+
+            if (attributeSizeId == null || attributeColorId == null) {
+                LOGGER.error("Size or color attributes not found for style: {}", styleName);
+                return;
+            }
+
+            // Create purchase order lines
+            List<List<Object>> purchaseOrderLines = new ArrayList<>();
+
+            Optional.ofNullable(poHeader.lines)
+                    .stream()
+                    .flatMap(List::stream)
+                    .map(poLine -> {
+                        Integer sizeId = this.searchIdValueVariant(poLine.size, attributeSizeId.toString());
+                        if (sizeId == null) {
+                            LOGGER.warn("Size variant '{}' not found for style: {}", poLine.size, styleName);
+                            tracingService.addBusinessContext(styleName, Map.of(
+                                    "variant_error", "size_not_found",
+                                    "size", poLine.size
+                            ));
+                            return Optional.<List<Object>>empty();
+                        }
+
+                        Integer colorId = this.searchIdValueVariant(poLine.color, attributeColorId.toString());
+                        if (colorId == null) {
+                            LOGGER.warn("Color variant '{}' not found for style: {}", poLine.color, styleName);
+                            tracingService.addBusinessContext(styleName, Map.of(
+                                    "variant_error", "color_not_found",
+                                    "color", poLine.color
+                            ));
+                            return Optional.<List<Object>>empty();
+                        }
+
+                        Integer productVariantId = this.searchByProductTemplateIdAndSizeAndColor(productTemplateId, sizeId, colorId);
+                        if (productVariantId == null) {
+                            LOGGER.warn("Product variant not found for style: {} with size: {} and color: {}",
+                                    styleName, poLine.size, poLine.color);
+                            tracingService.addBusinessContext(styleName, Map.of(
+                                    "variant_error", "product_variant_not_found",
+                                    "size", poLine.size,
+                                    "color", poLine.color,
+                                    "size_id", sizeId,
+                                    "color_id", colorId
+                            ));
+                            return Optional.<List<Object>>empty();
+                        }
+
+                        tracingService.addBusinessContext(styleName, Map.of(
+                                "variant_found", true,
+                                "product_variant_id", productVariantId,
+                                "size", poLine.size,
+                                "color", poLine.color
+                        ));
+
+                        List<Object> poLineData = Arrays.asList(
+                                0, 0,
+                                Map.of(
+                                        "product_id", productVariantId,
+                                        "product_qty", poLine.qty != null ? poLine.qty.doubleValue() : 0.0,
+                                        "price_unit", 0.0, // Will be set by supplier info
+                                        "date_planned", poLine.exportationDate != null ? poLine.exportationDate : new java.util.Date()
+                                )
+                        );
+                        return Optional.of(poLineData);
+                    })
+                    .filter(Optional::isPresent)
+                    .map(Optional::get)
+                    .forEach(purchaseOrderLines::add);
+
+            if (purchaseOrderLines.isEmpty()) {
+                LOGGER.warn("No valid purchase order lines found for PO header: {}", poHeader.externalId);
+                return;
+            }
+
+            // Create purchase order
+            Map<String, Object> purchaseOrderData = Map.of(
+                    "partner_id", customerId,
+                    "company_id", this.apparelId,
+                    "currency_id", 1, // Default currency
+                    "order_line", purchaseOrderLines,
+                    "origin", "CDC-" + poHeader.externalId
+            );
+
+            Integer purchaseOrderId = odooClient.createPurchaseOrder(purchaseOrderData);
+
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "purchase_order_created", true,
+                    "purchase_order_id", purchaseOrderId,
+                    "po_external_id", poHeader.externalId,
+                    "lines_count", purchaseOrderLines.size()
+            ));
+
+            LOGGER.info("Created purchase order {} for customer {} with {} lines",
+                    purchaseOrderId, customer.name, purchaseOrderLines.size());
+
+        } catch (Exception e) {
+            LOGGER.error("Error processing purchase order header: {}", poHeader.externalId, e);
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "po_header_error", e.getMessage(),
+                    "po_external_id", poHeader.externalId
+            ));
+            metricsService.recordOdooOperationFailed("po_header_processing_failed", styleName, null);
+        }
     }
 }

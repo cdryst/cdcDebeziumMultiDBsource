@@ -1,12 +1,12 @@
 package com.zuntex.cdc.route;
 
+import com.amazonaws.xray.AWSXRay;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.amazonaws.xray.AWSXRay;
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
-import com.zuntex.cdc.odoo.CdcBom;
-import com.zuntex.cdc.odoo.OdooService;
+import com.zuntex.cdc.odoo.CdcFenix;
+import com.zuntex.cdc.odoo.service.OdooService;
 import io.micrometer.core.annotation.Timed;
 import lombok.val;
 import org.apache.camel.Exchange;
@@ -68,12 +68,8 @@ public class CdcProcessor implements Processor {
 
         try {
             switch (table) {
-                case "clients_client" -> handleClienteEvent(body, recordId);
-                case "bom" -> handleBomEvent(body, recordId);
-                case "materials_materialp" -> handleMaterialpEvent(body, recordId);
                 case "bom_header_bom" -> handleBomHeaderEvent(body, recordId);
-                case "materials_masterthreadcode" -> handleMaterialMasterThread(body, recordId);
-                case "bom_header_style" -> handleBomHeaderStyle(body, recordId);
+                case "po_po" -> handlePoEvent(body, recordId);
                 default -> LOGGER.warn("Tabla no reconocida: {}", table);
             }
 
@@ -108,130 +104,6 @@ public class CdcProcessor implements Processor {
         }
     }
 
-    @Timed(value = "cdc.table.processing.time",
-            description = "Time taken to process bom_header_style events",
-            extraTags = {"table", "bom_header_style", "service", "cdc-postgres"})
-    private void handleBomHeaderStyle(Map<?, ?> body, String recordId) {
-        LOGGER.info("Procesando bom_header_style for record {}: {}", recordId, body);
-
-        Object styleName = getFieldValue(body, "name");
-        if (styleName != null) {
-            tracingService.addBusinessContext(recordId, Map.of(
-                    "style_name", styleName,
-                    "entity_type", "bom_header_style"
-            ));
-            LOGGER.info("Processing style '{}' for record {}", styleName, recordId);
-        }
-
-        // Add specific business logic here
-    }
-
-    @Timed(value = "cdc.odoo.operation.time",
-            description = "Time taken for Odoo operations",
-            extraTags = {"table", "materials_masterthreadcode", "service", "cdc-postgres"})
-    private void handleMaterialMasterThread(Map<?, ?> body, String recordId) {
-        LOGGER.info("Procesando materials_masterthreadcode for record {}: {}", recordId, body);
-
-        try {
-            Map<String, String> result = parseToMap(body.toString());
-            String code = result.get("code");
-
-            // Add business context
-            tracingService.addBusinessContext(recordId, Map.of(
-                    "thread_code", code,
-                    "entity_type", "materials_masterthreadcode"
-            ));
-
-            try (val subsegment = AWSXRay.beginSubsegment("Odoo-search_category_thread")) {
-                subsegment.putMetadata("odoo", "operation", "search_category_thread");
-                subsegment.putMetadata("odoo", "record_id", recordId);
-                subsegment.putMetadata("business", "thread_code", code);
-
-                Integer idCategoryMaster = odooService.searchCategoryThread(code);
-
-                if (idCategoryMaster == null) {
-                    // Create new category
-                    try (val createSubsegment = AWSXRay.beginSubsegment("Odoo-create_category_thread")) {
-                        createSubsegment.putMetadata("odoo", "operation", "create_category_thread");
-                        createSubsegment.putMetadata("odoo", "record_id", recordId);
-                        createSubsegment.putMetadata("business", "thread_code", code);
-
-                        odooService.newCategoryThread(code);
-                        metricsService.recordOdooOperationSuccess("create_category_thread", recordId);
-
-                        LOGGER.info("Created new category thread for record {}: {}", recordId, code);
-                    }
-                } else {
-                    metricsService.recordOdooOperationSuccess("search_category_thread", recordId);
-                    LOGGER.info("Category thread already exists for record {}: {}", recordId, code);
-                }
-            }
-
-        } catch (Exception e) {
-            metricsService.recordOdooOperationFailed("category_thread_operation", recordId, e);
-            tracingService.addErrorToTrace(recordId, e);
-            LOGGER.error("Failed to process master thread category for record {}: {}", recordId, e.getMessage());
-            throw new RuntimeException("Failed to process master thread category for record " + recordId, e);
-        }
-    }
-
-    @Timed(value = "cdc.table.processing.time",
-            description = "Time taken to process client events",
-            extraTags = {"table", "clients_client", "service", "cdc-postgres"})
-    private void handleClienteEvent(Map<?, ?> body, String recordId) {
-        LOGGER.info("Procesando CLIENTE for record {}: {}", recordId, body);
-
-        // Add business context
-        Object clientName = getFieldValue(body, "name");
-        if (clientName != null) {
-            tracingService.addBusinessContext(recordId, Map.of(
-                    "client_name", clientName,
-                    "entity_type", "clients_client"
-            ));
-            LOGGER.info("Processing client '{}' for record {}", clientName, recordId);
-        }
-
-        // Add specific client processing logic here
-    }
-
-    @Timed(value = "cdc.table.processing.time",
-            description = "Time taken to process BOM events",
-            extraTags = {"table", "bom", "service", "cdc-postgres"})
-    private void handleBomEvent(Map<?, ?> body, String recordId) {
-        LOGGER.info("Procesando BOM for record {}: {}", recordId, body);
-
-        // Add business context
-        Object bomName = getFieldValue(body, "name");
-        if (bomName != null) {
-            tracingService.addBusinessContext(recordId, Map.of(
-                    "bom_name", bomName,
-                    "entity_type", "bom"
-            ));
-            LOGGER.info("Processing BOM '{}' for record {}", bomName, recordId);
-        }
-
-        // Add specific BOM processing logic here
-    }
-
-    @Timed(value = "cdc.table.processing.time",
-            description = "Time taken to process material events",
-            extraTags = {"table", "materials_materialp", "service", "cdc-postgres"})
-    private void handleMaterialpEvent(Map<?, ?> body, String recordId) {
-        LOGGER.info("Procesando MATERIALP for record {}: {}", recordId, body);
-
-        // Add business context
-        Object materialCode = getFieldValue(body, "code");
-        if (materialCode != null) {
-            tracingService.addBusinessContext(recordId, Map.of(
-                    "material_code", materialCode,
-                    "entity_type", "materials_materialp"
-            ));
-            LOGGER.info("Processing material '{}' for record {}", materialCode, recordId);
-        }
-
-        // Add specific material processing logic here
-    }
-
     @Timed(value = "cdc.odoo.operation.time",
             description = "Time taken for Odoo BOM header operations",
             extraTags = {"table", "bom_header_bom", "service", "cdc-postgres"})
@@ -261,7 +133,7 @@ public class CdcProcessor implements Processor {
             subsegment.putMetadata("business", "entity_id", recordId);
 
             val jsonData = body.get("json_data").toString();
-            val cdcRoot = objectMapper.readValue(jsonData, CdcBom.class);
+            val cdcRoot = objectMapper.readValue(jsonData, CdcFenix.class);
 
             odooService.bomHeader(cdcRoot);
             metricsService.recordOdooOperationSuccess("process_bom_header", recordId);
@@ -273,17 +145,43 @@ public class CdcProcessor implements Processor {
             throw e;
         }
     }
+    @Timed(value = "cdc.odoo.operation.time",
+            description = "Time taken for Odoo PO operations",
+            extraTags = {"table", "po_po", "service", "cdc-postgres"})
+    private void handlePoEvent(Map<?, ?> body, String recordId) throws Exception {
+        LOGGER.info("Procesando PO for record {}: {}", recordId, body);
+        // Add business context
+        Object poNumber = getFieldValue(body, "po_number");
+        if (poNumber != null) {
+            tracingService.addBusinessContext(recordId, Map.of(
+                    "po_number", poNumber,
+                    "entity_type", "po_po"
+            ));
+            LOGGER.info("Processing PO '{}' for record {}", poNumber, recordId);
+        }
+        // Check approval status before processing
+        if (!isRecordApprovedForProcessing(body, recordId, "po_po")) {
+            return; // Stop processing if not approved
+        }
+        try (val subsegment = AWSXRay.beginSubsegment("Odoo-process_po")) {
+            subsegment.putMetadata("odoo", "operation", "process_po");
+            subsegment.putMetadata("odoo", "record_id", recordId);
+            subsegment.putMetadata("odoo", "service", "odoo-api");
+            subsegment.putMetadata("business", "odoo_operation", "process_po");
+            subsegment.putMetadata("business", "entity_id", recordId);
 
-    public static Map<String, String> parseToMap(String input) throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
-        // Transformar {a=b, c=d} → {"a":"b","c":"d"}
-        String json = input
-                .replaceAll("=", "\":\"")
-                .replaceAll(", ", "\",\"")
-                .replaceAll("\\{", "{\"")
-                .replaceAll("}", "\"}");
+            val jsonData = body.get("json_data").toString();
+            val cdcRoot = objectMapper.readValue(jsonData, CdcFenix.class);
 
-        return mapper.readValue(json, Map.class);
+            odooService.processPurchaseOrders(cdcRoot);
+            metricsService.recordOdooOperationSuccess("process_po", recordId);
+
+            LOGGER.info("Successfully processed PO for record {}", recordId);
+        } catch (Exception e) {
+            metricsService.recordOdooOperationFailed("process_po", recordId, e);
+            tracingService.addErrorToTrace(recordId, e);
+            throw e;
+        }
     }
 
     /**
@@ -373,18 +271,18 @@ public class CdcProcessor implements Processor {
     /**
      * Check if a record is approved for processing.
      * Only processes records with approvalStatus = 'A'.
-     * 
-     * @param body The event body data
+     *
+     * @param body     The event body data
      * @param recordId The record ID for logging
-     * @param table The table name for metrics
+     * @param table    The table name for metrics
      * @return true if approved for processing, false if should be skipped
      */
     private boolean isRecordApprovedForProcessing(Map<?, ?> body, String recordId, String table) {
         Object approvalStatus = getFieldValue(body, "approvalstatus");
-        
+
         if (!Optional.ofNullable(approvalStatus).map(Object::toString).filter("A"::equals).isPresent()) {
-            LOGGER.info("Skipping {} processing for record {} - approval status is '{}' (expected 'A')", 
-                       table, recordId, approvalStatus);
+            LOGGER.info("Skipping {} processing for record {} - approval status is '{}' (expected 'A')",
+                    table, recordId, approvalStatus);
             tracingService.addBusinessContext(recordId, Map.of(
                     "approval_status", approvalStatus != null ? approvalStatus.toString() : "null",
                     "processing_skipped", true,

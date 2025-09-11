@@ -2,8 +2,8 @@ package com.zuntex.cdc.config;
 
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
-import com.zuntex.cdc.odoo.OdooClient;
-import com.zuntex.cdc.odoo.OdooService;
+import com.zuntex.cdc.odoo.service.OdooClient;
+import com.zuntex.cdc.odoo.service.OdooService;
 import com.zuntex.cdc.route.CdcProcessor;
 import com.zuntex.cdc.route.DebeziumRoute;
 import io.micrometer.core.instrument.MeterRegistry;

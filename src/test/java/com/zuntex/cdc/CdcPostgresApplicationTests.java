@@ -3,9 +3,9 @@ package com.zuntex.cdc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
-import com.zuntex.cdc.odoo.CdcBom;
-import com.zuntex.cdc.odoo.OdooClient;
-import com.zuntex.cdc.odoo.OdooService;
+import com.zuntex.cdc.odoo.CdcFenix;
+import com.zuntex.cdc.odoo.service.OdooClient;
+import com.zuntex.cdc.odoo.service.OdooService;
 import com.zuntex.cdc.odoo.model.Bom;
 import com.zuntex.cdc.odoo.model.Category;
 import com.zuntex.cdc.odoo.model.ProductAttribute;
@@ -58,8 +58,7 @@ class CdcPostgresApplicationTests {
         odooService = new OdooService(odooClient, 2, "1", tracingService, metricsService);
         
         // Mock ProductAttribute
-        ProductAttribute mockAttribute = new ProductAttribute();
-        mockAttribute.setId(1);
+        ProductAttribute mockAttribute = ProductAttribute.builder().id(1).build();
         when(odooClient.searchProductAttributeByName(anyString())).thenReturn(mockAttribute);
         
         // Mock ProductAttributeValue
@@ -79,7 +78,7 @@ class CdcPostgresApplicationTests {
         when(odooClient.createBom(any(Bom.class))).thenReturn(500);
 
         //When
-        val bom =  new ObjectMapper().readValue(bomJson, CdcBom.class);
+        val bom =  new ObjectMapper().readValue(bomJson, CdcFenix.class);
         odooService.bomHeader(bom);
         
         //Then - verify that the method completed without exceptions
