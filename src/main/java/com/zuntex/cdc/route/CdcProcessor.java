@@ -1,6 +1,7 @@
 package com.zuntex.cdc.route;
 
 import com.amazonaws.xray.AWSXRay;
+import com.amazonaws.xray.entities.Segment;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.observability.CdcMetricsService;
@@ -41,7 +42,7 @@ public class CdcProcessor implements Processor {
             extraTags = {"service", "cdc-postgres"})
     public void process(Exchange exchange) throws Exception {
         Map<?, ?> body = exchange.getIn().getBody(Map.class);
-        Map<String, Object> sourceMetadata = exchange.getIn().getHeader("CamelDebeziumSourceMetadata", Map.class);
+        Map sourceMetadata = exchange.getIn().getHeader("CamelDebeziumSourceMetadata", Map.class);
 
         // Extract record ID from CamelDebeziumKey header (primary key)
         String recordId = getRecordId(exchange);
@@ -50,14 +51,7 @@ public class CdcProcessor implements Processor {
 
         // Start main transaction segment
         val segment = AWSXRay.beginSegment("CDC-Record-Processing");
-        segment.putMetadata("cdc", "record_id", recordId);
-        segment.putMetadata("cdc", "table", table);
-        segment.putMetadata("cdc", "operation", operation);
-        segment.putMetadata("cdc", "service", "cdc-postgres");
-        segment.putMetadata("business", "entity_id", recordId);
-        segment.putMetadata("business", "entity_type", table);
-        segment.putMetadata("business", "operation_type", operation);
-        segment.putMetadata("timing", "start_time", System.currentTimeMillis());
+        setBusinessContextSegment(recordId, table, operation, segment);
 
         // Start metrics
         metricsService.recordCdcRecordStart(recordId, table, operation);
@@ -88,20 +82,35 @@ public class CdcProcessor implements Processor {
         } finally {
             // End main transaction segment
             try {
-                segment.putMetadata("timing", "end_time", System.currentTimeMillis());
-                Object startTime = segment.getMetadata().get("timing");
-                if (startTime instanceof Map) {
-                    Object startTimeValue = ((Map<?, ?>) startTime).get("start_time");
-                    if (startTimeValue instanceof Number) {
-                        long duration = System.currentTimeMillis() - ((Number) startTimeValue).longValue();
-                        segment.putMetadata("timing", "duration_ms", duration);
-                    }
-                }
+                finishTracingSegment(segment);
                 AWSXRay.endSegment();
             } catch (Exception e) {
                 LOGGER.warn("Failed to end X-Ray segment: {}", e.getMessage());
             }
         }
+    }
+
+    public static void finishTracingSegment(Segment segment) {
+        segment.putMetadata("timing", "end_time", System.currentTimeMillis());
+        Map<?, ?> startTime = segment.getMetadata().get("timing");
+        if (startTime != null) {
+            Object startTimeValue = startTime.get("start_time");
+            if (startTimeValue instanceof Number) {
+                long duration = System.currentTimeMillis() - ((Number) startTimeValue).longValue();
+                segment.putMetadata("timing", "duration_ms", duration);
+            }
+        }
+    }
+
+    public static void setBusinessContextSegment(String recordId, String table, String operation, Segment segment) {
+        segment.putMetadata("cdc", "record_id", recordId);
+        segment.putMetadata("cdc", "table", table);
+        segment.putMetadata("cdc", "operation", operation);
+        segment.putMetadata("cdc", "service", "cdc-postgres");
+        segment.putMetadata("business", "entity_id", recordId);
+        segment.putMetadata("business", "entity_type", table);
+        segment.putMetadata("business", "operation_type", operation);
+        segment.putMetadata("timing", "start_time", System.currentTimeMillis());
     }
 
     @Timed(value = "cdc.odoo.operation.time",
@@ -145,6 +154,7 @@ public class CdcProcessor implements Processor {
             throw e;
         }
     }
+
     @Timed(value = "cdc.odoo.operation.time",
             description = "Time taken for Odoo PO operations",
             extraTags = {"table", "po_po", "service", "cdc-postgres"})
@@ -234,7 +244,7 @@ public class CdcProcessor implements Processor {
             return "create";
         } else if (before != null && after == null) {
             return "delete";
-        } else if (before != null && after != null) {
+        } else if (before != null) {
             return "update";
         }
 
@@ -261,8 +271,7 @@ public class CdcProcessor implements Processor {
         // Check in 'before' data (for update/delete operations)
         Object before = eventData.get("before");
         if (before instanceof Map) {
-            Object beforeValue = ((Map<?, ?>) before).get(fieldName);
-            if (beforeValue != null) return beforeValue;
+            return ((Map<?, ?>) before).get(fieldName);
         }
 
         return null;
@@ -280,7 +289,7 @@ public class CdcProcessor implements Processor {
     private boolean isRecordApprovedForProcessing(Map<?, ?> body, String recordId, String table) {
         Object approvalStatus = getFieldValue(body, "approvalstatus");
 
-        if (!Optional.ofNullable(approvalStatus).map(Object::toString).filter("A"::equals).isPresent()) {
+        if (Optional.ofNullable(approvalStatus).map(Object::toString).filter("A"::equals).isEmpty()) {
             LOGGER.info("Skipping {} processing for record {} - approval status is '{}' (expected 'A')",
                     table, recordId, approvalStatus);
             tracingService.addBusinessContext(recordId, Map.of(
