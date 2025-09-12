@@ -8,10 +8,10 @@ import lombok.Builder;
  */
 @Builder
 public record Category(
-    Integer id,
-    String name,
-    Integer parent_id // HILOS
-    // company_id field removed as it doesn't exist in this Odoo instance
+        Integer id,
+        String name,
+        Integer parent_id // HILOS
+        // company_id field removed as it doesn't exist in this Odoo instance
 ) {
     /**
      * Default constructor for Jackson deserialization

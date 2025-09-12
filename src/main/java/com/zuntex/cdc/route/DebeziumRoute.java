@@ -13,13 +13,13 @@ public class DebeziumRoute extends RouteBuilder {
     private final String databasePort;
     private final String schemaIncludeList;
     private final String tableIncludeList;
-    private final CdcProcessor cdcProcessor;
+    private final CdcFenixProcessor cdcFenixProcessor;
 
     public DebeziumRoute(
-        final String offsetStorageFileName, final String host, final String username, 
-        final String password, final String db, final String topicPrefix, 
-        final String databasePort, final String schemaIncludeList, final String tableIncludeList, final CdcProcessor cdcProcessor) {
-        
+            final String offsetStorageFileName, final String host, final String username,
+            final String password, final String db, final String topicPrefix,
+            final String databasePort, final String schemaIncludeList, final String tableIncludeList, final CdcFenixProcessor cdcFenixProcessor) {
+
         this.offsetStorageFileName = offsetStorageFileName;
         this.host = host;
         this.username = username;
@@ -29,19 +29,19 @@ public class DebeziumRoute extends RouteBuilder {
         this.databasePort = databasePort;
         this.schemaIncludeList = schemaIncludeList;
         this.tableIncludeList = tableIncludeList;
-        this.cdcProcessor = cdcProcessor;
+        this.cdcFenixProcessor = cdcFenixProcessor;
     }
 
     @Override
     public void configure() {
 
-    	var routeConfig = String.format("""
-                debezium-postgres:dbz-postgres?offsetStorageFileName=%s&databaseHostName=%s&databaseUser=%s&databasePassword=%s&databaseDbname=%s&pluginName=pgoutput&topicPrefix=%s&databasePort=%s&snapshotMode=never&schemaIncludeList=%s&tableIncludeList=%s""",
-                offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList);   	
-    	
+        var routeConfig = String.format("""
+                        debezium-postgres:dbz-postgres?offsetStorageFileName=%s&databaseHostName=%s&databaseUser=%s&databasePassword=%s&databaseDbname=%s&pluginName=pgoutput&topicPrefix=%s&databasePort=%s&snapshotMode=never&schemaIncludeList=%s&tableIncludeList=%s""",
+                offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList);
+
         from(routeConfig)
                 .routeId("cdc-postgres-route")
-                .process(cdcProcessor);
+                .process(cdcFenixProcessor);
 
     }
 }

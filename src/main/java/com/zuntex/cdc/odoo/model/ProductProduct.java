@@ -10,11 +10,11 @@ import java.util.List;
  */
 @Builder
 public record ProductProduct(
-    Integer id,
-    String name,
-    String default_code,
-    Integer product_tmpl_id,
-    List<List<Object>> attribute_line_ids
+        Integer id,
+        String name,
+        String default_code,
+        Integer product_tmpl_id,
+        List<List<Object>> attribute_line_ids
 ) {
     /**
      * Default constructor for Jackson deserialization

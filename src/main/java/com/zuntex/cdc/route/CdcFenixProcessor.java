@@ -19,16 +19,16 @@ import java.util.Map;
 import java.util.Optional;
 
 
-public class CdcProcessor implements Processor {
+public class CdcFenixProcessor implements Processor {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(CdcProcessor.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(CdcFenixProcessor.class);
 
     private final OdooFenixService odooFenixService;
     private final CdcTracingService tracingService;
     private final CdcMetricsService metricsService;
     private final ObjectMapper objectMapper;
 
-    public CdcProcessor(OdooFenixService odooFenixService, CdcTracingService tracingService, CdcMetricsService metricsService) {
+    public CdcFenixProcessor(OdooFenixService odooFenixService, CdcTracingService tracingService, CdcMetricsService metricsService) {
         this.odooFenixService = odooFenixService;
         this.tracingService = tracingService;
         this.metricsService = metricsService;
@@ -130,7 +130,7 @@ public class CdcProcessor implements Processor {
         }
 
         // Check approval status before processing
-        if (!isRecordApprovedForProcessing(body, recordId, "bom_header_bom")) {
+        if (!isRecordApprovedForProcessing(body, recordId, "bom_header_bom", "approvalstatus")) {
             return; // Stop processing if not approved
         }
 
@@ -170,7 +170,7 @@ public class CdcProcessor implements Processor {
             LOGGER.info("Processing PO '{}' for record {}", poNumber, recordId);
         }
         // Check approval status before processing
-        if (!isRecordApprovedForProcessing(body, recordId, "po_po")) {
+        if (!isRecordApprovedForProcessing(body, recordId, "po_po", "status")) {
             return; // Stop processing if not approved
         }
         try (val subsegment = AWSXRay.beginSubsegment("Odoo-process_po")) {
@@ -183,7 +183,8 @@ public class CdcProcessor implements Processor {
             val jsonData = body.get("json_data").toString();
             val cdcRoot = objectMapper.readValue(jsonData, CdcFenix.class);
 
-            odooFenixService.processPurchaseOrders(cdcRoot);
+            // Use the new sales order method instead of purchase order
+            odooFenixService.processSalesOrders(cdcRoot);
             metricsService.recordOdooOperationSuccess("process_po", recordId);
 
             LOGGER.info("Successfully processed PO for record {}", recordId);
@@ -286,8 +287,8 @@ public class CdcProcessor implements Processor {
      * @param table    The table name for metrics
      * @return true if approved for processing, false if should be skipped
      */
-    private boolean isRecordApprovedForProcessing(Map<?, ?> body, String recordId, String table) {
-        Object approvalStatus = getFieldValue(body, "approvalstatus");
+    private boolean isRecordApprovedForProcessing(Map<?, ?> body, String recordId, String table, String fieldName) {
+        Object approvalStatus = getFieldValue(body, fieldName);
 
         if (Optional.ofNullable(approvalStatus).map(Object::toString).filter("A"::equals).isEmpty()) {
             LOGGER.info("Skipping {} processing for record {} - approval status is '{}' (expected 'A')",

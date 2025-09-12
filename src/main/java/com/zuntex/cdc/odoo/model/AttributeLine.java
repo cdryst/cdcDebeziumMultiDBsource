@@ -10,8 +10,8 @@ import java.util.List;
  */
 @Builder
 public record AttributeLine(
-    Integer attribute_id,
-    List<Object> value_ids
+        Integer attribute_id,
+        List<Object> value_ids
 ) {
     /**
      * Default constructor for Jackson deserialization

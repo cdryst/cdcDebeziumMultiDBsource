@@ -4,7 +4,7 @@ import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
 import com.zuntex.cdc.odoo.service.OdooClient;
 import com.zuntex.cdc.odoo.service.OdooFenixService;
-import com.zuntex.cdc.route.CdcProcessor;
+import com.zuntex.cdc.route.CdcFenixProcessor;
 import com.zuntex.cdc.route.DebeziumRoute;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,7 +30,7 @@ public class RouteConfig {
     private Integer odooCompanyManufactura;
 
     @Value("${odoo.company.comercial}")
-    private String odooCompanyComercial;
+    private Integer odooCompanyComercial;
 
     @Value("${debezium.offset-storage-file-name}")
     private String offsetStorageFileName;
@@ -66,13 +66,13 @@ public class RouteConfig {
     }
 
     @Bean
-    public DebeziumRoute debeziumRoute(CdcProcessor cdcProcessor) {
-        return new DebeziumRoute(offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList, cdcProcessor);
+    public DebeziumRoute debeziumRoute(CdcFenixProcessor cdcFenixProcessor) {
+        return new DebeziumRoute(offsetStorageFileName, host, username, password, db, topicPrefix, databasePort, schemaIncludeList, tableIncludeList, cdcFenixProcessor);
     }
 
     @Bean
-    public CdcProcessor cdcProcessor(OdooFenixService odooFenixService, CdcTracingService tracingService, CdcMetricsService metricsService) {
-        return new CdcProcessor(odooFenixService, tracingService, metricsService);
+    public CdcFenixProcessor cdcProcessor(OdooFenixService odooFenixService, CdcTracingService tracingService, CdcMetricsService metricsService) {
+        return new CdcFenixProcessor(odooFenixService, tracingService, metricsService);
     }
 
     @Bean

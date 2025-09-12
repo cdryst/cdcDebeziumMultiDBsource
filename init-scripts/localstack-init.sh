@@ -1,17 +1,41 @@
 #!/bin/bash
 
-# Wait for LocalStack to be ready
+# Wait for LocalStack to be ready using a simple sleep approach
 echo "Waiting for LocalStack to be ready..."
-until curl -s http://localhost:4566/_localstack/health | grep -q "cloudwatch.*running"; do
-  echo "Waiting for LocalStack services..."
-  sleep 2
+sleep 30
+
+echo "LocalStack should be ready. Initializing S3 buckets for AWS services..."
+
+# Create S3 buckets for CloudWatch, Logs, and X-Ray with retry logic
+for i in {1..5}; do
+  echo "Attempt $i: Creating S3 buckets..."
+  
+  if aws --endpoint-url=http://localhost:4566 s3 mb s3://cloudwatch 2>/dev/null; then
+    echo "CloudWatch bucket created successfully"
+  else
+    echo "CloudWatch bucket may already exist or service not ready"
+  fi
+  
+  if aws --endpoint-url=http://localhost:4566 s3 mb s3://logs 2>/dev/null; then
+    echo "Logs bucket created successfully"
+  else
+    echo "Logs bucket may already exist or service not ready"
+  fi
+  
+  if aws --endpoint-url=http://localhost:4566 s3 mb s3://xray 2>/dev/null; then
+    echo "X-Ray bucket created successfully"
+  else
+    echo "X-Ray bucket may already exist or service not ready"
+  fi
+  
+  # Check if at least one bucket creation succeeded
+  if aws --endpoint-url=http://localhost:4566 s3 ls 2>/dev/null | grep -q "cloudwatch\|logs\|xray"; then
+    echo "S3 service is working, bucket initialization completed!"
+    break
+  else
+    echo "S3 service not ready yet, waiting 10 seconds before retry..."
+    sleep 10
+  fi
 done
 
-echo "LocalStack is ready. Initializing S3 buckets for AWS services..."
-
-# Create S3 buckets for CloudWatch, Logs, and X-Ray
-aws --endpoint-url=http://localhost:4566 s3 mb s3://cloudwatch
-aws --endpoint-url=http://localhost:4566 s3 mb s3://logs  
-aws --endpoint-url=http://localhost:4566 s3 mb s3://xray
-
-echo "All S3 buckets created successfully!"
+echo "S3 bucket initialization process completed!"

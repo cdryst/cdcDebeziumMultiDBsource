@@ -1,8 +1,3 @@
--- Enable logical replication for CDC
-ALTER SYSTEM SET wal_level = logical;
-ALTER SYSTEM SET max_replication_slots = 10;
-ALTER SYSTEM SET max_wal_senders = 10;
-
 -- Create tables for CDC testing
 CREATE TABLE IF NOT EXISTS clients_client (
     id SERIAL PRIMARY KEY,

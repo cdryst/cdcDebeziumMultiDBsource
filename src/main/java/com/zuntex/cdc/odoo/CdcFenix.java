@@ -10,8 +10,8 @@ import lombok.Builder;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 public record CdcFenix(
-    Customer customer,
-    Style style
+        Customer customer,
+        Style style
 ) {
     /**
      * Default constructor for Jackson deserialization

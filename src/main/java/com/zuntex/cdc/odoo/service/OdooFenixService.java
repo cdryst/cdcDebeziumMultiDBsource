@@ -11,8 +11,9 @@ import com.zuntex.cdc.odoo.PoHeader;
 import com.zuntex.cdc.odoo.model.Category;
 import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
-import com.zuntex.cdc.odoo.model.PurchaseOrder;
 import com.zuntex.cdc.odoo.model.ResPartner;
+import com.zuntex.cdc.odoo.model.SalesOrder;
+import com.zuntex.cdc.odoo.model.SupplierInfo;
 import io.micrometer.core.annotation.Timed;
 import lombok.val;
 import org.apache.xmlrpc.XmlRpcException;
@@ -21,6 +22,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,13 +36,16 @@ public class OdooFenixService {
     public static final String SIZE = "talla";
     public static final String COLOR = "color";
     public static final String CONSU = "consu";
+    public static final String BUY_ROUTE = "Buy";
+    public static final String MANUFACTURE_ROUTE = "Manufacture";
+    public static final String MTO_ROUTE = "Replenish on Order (MTO)";
     private final Integer factoryId;
-    private final String apparelId;
+    private final Integer apparelId;
     private final OdooClient odooClient;
     private final CdcTracingService tracingService;
     private final CdcMetricsService metricsService;
 
-    public OdooFenixService(OdooClient odooClient, Integer factoryId, String apparelId,
+    public OdooFenixService(OdooClient odooClient, Integer factoryId, Integer apparelId,
                             CdcTracingService tracingService, CdcMetricsService metricsService) {
         this.odooClient = odooClient;
         this.factoryId = factoryId;
@@ -104,7 +109,13 @@ public class OdooFenixService {
                 .default_code(defaultCode)
                 .company_id(factoryId)
                 .seller_ids(List.of(
-                        List.of(0, 0, Map.of("partner_id", vendorId))
+                        List.of(0, 0, Map.of(
+                                "partner_id", vendorId,
+                                "price", 0.0,  // Default price
+                                "min_qty", 0.0,  // No minimum quantity
+                                "date_start", new Date(),  // Valid from today
+                                "currency_id", 1  // Default currency
+                        ))
                 ))
                 .build();
 
@@ -149,7 +160,7 @@ public class OdooFenixService {
                 productTemplateId,
                 List.of(idSize,
                         idColor),
-                this.factoryId);
+                null); // Search across all companies (product visible to both companies)
 
         return product != null ? product.id() : null;
     }
@@ -322,20 +333,47 @@ public class OdooFenixService {
                 subsegment.putMetadata("odoo", "record_id", styleName);
                 subsegment.putMetadata("business", "template_name", styleName);
 
+                // Get route IDs
+                Integer buyRouteId = odooClient.searchRouteByName(BUY_ROUTE);
+                Integer manufactureRouteId = odooClient.searchRouteByName(MANUFACTURE_ROUTE);
+                Integer mtoRouteId = odooClient.searchRouteByName(MTO_ROUTE);
+
+                // Create product template without company_id to make it visible to both companies (Odoo recommended approach)
                 val finishedProductTemplate = ProductTemplate.builder()
                         .name(styleName)
                         .type(CONSU)
                         .categ_id(5) // Categoria: Producto Terminado
                         .uom_id(1)  // Unidad de medida: Unidad
-                        .company_id(this.factoryId)
+                        // Remove seller_ids - we'll create supplier info separately
+                        .route_ids(buyRouteId != null && manufactureRouteId != null && mtoRouteId != null ?
+                                List.of(buyRouteId, manufactureRouteId, mtoRouteId) : null) // All three routes including MTO
                         .attribute_line_ids(attributeLines)
                         .build();
 
                 productTemplateId = odooClient.createProductTemplate(finishedProductTemplate);
 
+                // Create supplier info record for the Factory company
+                SupplierInfo supplierInfo = SupplierInfo.builder()
+                        .partner_id(this.factoryId)  // Factory company as vendor
+                        .company_id(this.apparelId)  // Apparel company context
+                        .product_tmpl_id(productTemplateId)  // Product template ID
+                        .price(0.0)  // Default price
+                        .min_qty(0.0)  // No minimum quantity
+                        .date_start(new Date())  // Valid from today
+                        .currency_id(1)  // Default currency
+                        .build();
+
+                Integer supplierInfoId = odooClient.createSupplierInfo(supplierInfo);
+
                 // Add tracing for successful template creation
                 tracingService.addBusinessContext(styleName, Map.of(
-                        "new_product_template_id", productTemplateId
+                        "new_product_template_id", productTemplateId,
+                        "product_visible_to_both_companies", true,
+                        "supplier_info_created", true,
+                        "supplier_info_id", supplierInfoId,
+                        "factory_seller_id", this.factoryId,
+                        "buy_route_id", BUY_ROUTE,
+                        "manufacture_route_id", MANUFACTURE_ROUTE
                 ));
             }
         } else {
@@ -463,19 +501,19 @@ public class OdooFenixService {
     }
 
     @Timed(value = "odoo.operation.time",
-            description = "Time taken for Odoo purchase order processing operations",
-            extraTags = {"operation", "process_purchase_orders", "service", "cdc-postgres"})
-    public void processPurchaseOrders(CdcFenix cdcRoot) {
+            description = "Time taken for Odoo sales order processing operations",
+            extraTags = {"operation", "process_sales_orders", "service", "cdc-postgres"})
+    public void processSalesOrders(CdcFenix cdcRoot) {
         // Add business context at start
         String styleName = cdcRoot.customer().name + " " + cdcRoot.style().name;
-        metricsService.recordOdooOperationSuccess("purchase_order_start", styleName);
+        metricsService.recordOdooOperationSuccess("sales_order_start", styleName);
 
         // Add business context for tracing
         tracingService.addBusinessContext(styleName, Map.of(
                 "customer_name", cdcRoot.customer().name,
                 "style_name", cdcRoot.style().name,
                 "po_count", cdcRoot.style().cpos != null ? cdcRoot.style().cpos.size() : 0,
-                "entity_type", "purchase_order"
+                "entity_type", "sales_order"
         ));
 
         // 1. Find or create customer
@@ -486,8 +524,8 @@ public class OdooFenixService {
             return;
         }
 
-        // 2. Find product template
-        Integer productTemplateId = searchProductTemplateByNameAndCompanyId(styleName, this.factoryId);
+        // 2. Find product template (visible to both companies)
+        Integer productTemplateId = searchProductTemplateByNameAndCompanyId(styleName, null);
         if (productTemplateId == null) {
             LOGGER.error("Product template not found for style: {}", styleName);
             tracingService.addBusinessContext(styleName, Map.of(
@@ -498,62 +536,23 @@ public class OdooFenixService {
             return;
         }
 
-        // 3. Process each purchase order header
+        // 3. Process each sales order header (previously purchase order)
         Optional.ofNullable(cdcRoot.style().cpos)
                 .stream()
                 .flatMap(List::stream)
                 .forEach(poHeader ->
-                        processPurchaseOrderHeader(cdcRoot.customer(), poHeader, customerId, productTemplateId, styleName)
+                        processSalesOrderHeader(cdcRoot.customer(), poHeader, customerId, productTemplateId, styleName)
                 );
 
-        metricsService.recordOdooOperationSuccess("purchase_orders_completed", styleName);
-
+        metricsService.recordOdooOperationSuccess("sales_orders_completed", styleName);
     }
 
-    private Integer findOrCreateCustomer(Customer customer, String styleName) {
-        try (val subsegment = AWSXRay.beginSubsegment("Odoo-find_or_create_customer")) {
-            subsegment.putMetadata("odoo", "operation", "find_or_create_customer");
-            subsegment.putMetadata("odoo", "record_id", styleName);
-            subsegment.putMetadata("business", "customer_name", customer.name);
-
-            val existingCustomer = odooClient.searchCustomerByName(customer.name);
-
-            if (existingCustomer != null) {
-                tracingService.addBusinessContext(styleName, Map.of(
-                        "customer_found", true,
-                        "customer_id", existingCustomer.id()
-                ));
-                return existingCustomer.id();
-            }
-
-            // Create new customer
-            val newCustomer = ResPartner.builder()
-                    .name(customer.name)
-                    .build();
-
-            Integer customerId = odooClient.createCustomer(newCustomer);
-
-            tracingService.addBusinessContext(styleName, Map.of(
-                    "customer_created", true,
-                    "customer_id", customerId
-            ));
-
-            return customerId;
-        } catch (Exception e) {
-            LOGGER.error("Error finding or creating customer: {}", customer.name, e);
-            tracingService.addBusinessContext(styleName, Map.of(
-                    "customer_error", e.getMessage()
-            ));
-            return null;
-        }
-    }
-
-    private void processPurchaseOrderHeader(Customer customer, PoHeader poHeader
+    private void processSalesOrderHeader(Customer customer, PoHeader poHeader
             , Integer customerId, Integer productTemplateId, String styleName) {
-        try (val subsegment = AWSXRay.beginSubsegment("Odoo-process_po_header")) {
-            subsegment.putMetadata("odoo", "operation", "process_po_header");
+        try (val subsegment = AWSXRay.beginSubsegment("Odoo-process_sales_order_header")) {
+            subsegment.putMetadata("odoo", "operation", "process_sales_order_header");
             subsegment.putMetadata("odoo", "record_id", styleName);
-            subsegment.putMetadata("business", "po_external_id", poHeader.externalId);
+            subsegment.putMetadata("business", "po_external_id", poHeader.cpo);
 
             // Get attribute IDs using existing methods
             val attributeSizeId = this.getProductAttributeIdByName(SIZE);
@@ -564,10 +563,10 @@ public class OdooFenixService {
                 return;
             }
 
-            // Create purchase order lines
-            List<List<Object>> purchaseOrderLines = new ArrayList<>();
+            // Create sales order lines
+            List<List<Object>> salesOrderLines = new ArrayList<>();
 
-            Optional.ofNullable(poHeader.lines)
+            Optional.ofNullable(poHeader.colors)
                     .stream()
                     .flatMap(List::stream)
                     .map(poLine -> {
@@ -612,54 +611,96 @@ public class OdooFenixService {
                                 "color", poLine.color
                         ));
 
-                        List<Object> poLineData = Arrays.asList(
+                        List<Object> salesLineData = Arrays.asList(
                                 0, 0,
                                 Map.of(
                                         "product_id", productVariantId,
-                                        "product_qty", poLine.qty != null ? poLine.qty.doubleValue() : 0.0,
-                                        "price_unit", 0.0, // Will be set by supplier info
-                                        "date_planned", poLine.exportationDate != null ? poLine.exportationDate : new java.util.Date()
+                                        "product_uom_qty", poLine.qty != null ? poLine.qty.doubleValue() : 0.0,
+                                        "price_unit", 0.0 // Will be set by product price
                                 )
                         );
-                        return Optional.of(poLineData);
+                        return Optional.of(salesLineData);
                     })
                     .filter(Optional::isPresent)
                     .map(Optional::get)
-                    .forEach(purchaseOrderLines::add);
+                    .forEach(salesOrderLines::add);
 
-            if (purchaseOrderLines.isEmpty()) {
-                LOGGER.warn("No valid purchase order lines found for PO header: {}", poHeader.externalId);
+            if (salesOrderLines.isEmpty()) {
+                LOGGER.warn("No valid sales order lines found for SO header: {}", poHeader.cpo);
                 return;
             }
 
-            // Create purchase order
-            PurchaseOrder purchaseOrder = PurchaseOrder.builder()
-                    .partner_id(customerId)
-                    .company_id(Integer.valueOf(this.apparelId))
+            // Create sales order in confirmed state
+            SalesOrder salesOrder = SalesOrder.builder()
+                    .partner_id(customerId)  // Customer is correct for sales order
+                    .name(poHeader.cpo)
+                    .company_id(this.apparelId)  // Apparel company sells to customer
                     .currency_id(1) // Default currency
-                    .order_line(purchaseOrderLines)
-                    .origin("CDC-" + poHeader.externalId)
+                    .order_line(salesOrderLines)
+                    .date_order(new Date())
+                    .commitment_date(poHeader.exportationDate)
+                    .origin("CDC-" + poHeader.cpo)
+                    .state("sale")  // Create in confirmed state
                     .build();
 
-            Integer purchaseOrderId = odooClient.createPurchaseOrder(purchaseOrder);
+            Integer salesOrderId = odooClient.createSalesOrder(salesOrder);
 
             tracingService.addBusinessContext(styleName, Map.of(
-                    "purchase_order_created", true,
-                    "purchase_order_id", purchaseOrderId,
-                    "po_external_id", poHeader.externalId,
-                    "lines_count", purchaseOrderLines.size()
+                    "sales_order_created", true,
+                    "sales_order_id", salesOrderId,
+                    "sales_order_state", "sale",  // Confirmed state
+                    "po_external_id", poHeader.cpo,
+                    "lines_count", salesOrderLines.size()
             ));
 
-            LOGGER.info("Created purchase order {} for customer {} with {} lines",
-                    purchaseOrderId, customer.name, purchaseOrderLines.size());
+            LOGGER.info("Created confirmed sales order {} for customer {} with {} lines",
+                    salesOrderId, customer.name, salesOrderLines.size());
 
         } catch (Exception e) {
-            LOGGER.error("Error processing purchase order header: {}", poHeader.externalId, e);
+            LOGGER.error("Error processing sales order header: {}", poHeader.cpo, e);
             tracingService.addBusinessContext(styleName, Map.of(
-                    "po_header_error", e.getMessage(),
-                    "po_external_id", poHeader.externalId
+                    "sales_order_header_error", e.getMessage(),
+                    "po_external_id", poHeader.cpo
             ));
-            metricsService.recordOdooOperationFailed("po_header_processing_failed", styleName, null);
+            metricsService.recordOdooOperationFailed("sales_order_header_processing_failed", styleName, null);
+        }
+    }
+
+    private Integer findOrCreateCustomer(Customer customer, String styleName) {
+        try (val subsegment = AWSXRay.beginSubsegment("Odoo-find_or_create_customer")) {
+            subsegment.putMetadata("odoo", "operation", "find_or_create_customer");
+            subsegment.putMetadata("odoo", "record_id", styleName);
+            subsegment.putMetadata("business", "customer_name", customer.name);
+
+            val existingCustomer = odooClient.searchCustomerByName(customer.name);
+
+            if (existingCustomer != null) {
+                tracingService.addBusinessContext(styleName, Map.of(
+                        "customer_found", true,
+                        "customer_id", existingCustomer.id()
+                ));
+                return existingCustomer.id();
+            }
+
+            // Create new customer
+            val newCustomer = ResPartner.builder()
+                    .name(customer.name)
+                    .build();
+
+            Integer customerId = odooClient.createCustomer(newCustomer);
+
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "customer_created", true,
+                    "customer_id", customerId
+            ));
+
+            return customerId;
+        } catch (Exception e) {
+            LOGGER.error("Error finding or creating customer: {}", customer.name, e);
+            tracingService.addBusinessContext(styleName, Map.of(
+                    "customer_error", e.getMessage()
+            ));
+            return null;
         }
     }
 }

@@ -10,6 +10,7 @@ import com.zuntex.cdc.odoo.model.ProductProduct;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
 import com.zuntex.cdc.odoo.model.PurchaseOrder;
 import com.zuntex.cdc.odoo.model.ResPartner;
+import com.zuntex.cdc.odoo.model.SalesOrder;
 import com.zuntex.cdc.odoo.model.UnitOfMeasure;
 import com.zuntex.cdc.utils.PojoConverter;
 import lombok.val;
@@ -30,6 +31,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import java.util.Date;
+import com.zuntex.cdc.odoo.model.SupplierInfo;
 
 public class OdooClient {
 
@@ -119,10 +122,7 @@ public class OdooClient {
      * @return The found entity or null if not found
      */
     private <T> T searchSingleEntity(List<? extends List<?>> domain, List<String> fields, String model, Class<T> targetClass) {
-        val context = new HashMap<String, Object>();
-        context.put(FIELDS, fields);
-        context.put(LIMIT, 1);
-
+        val context = Map.of(FIELDS, fields, LIMIT, 1);
         val result = performSearch(new ArrayList<>(domain), context, model);
 
         if (CollectionUtils.isEmpty(result)) {
@@ -327,8 +327,7 @@ public class OdooClient {
 
             Object valueIdsObj = line.get(VALUE_IDS);
             List<Integer> valueIds;
-            if (valueIdsObj instanceof Object[]) {
-                Object[] valueIdsArray = (Object[]) valueIdsObj;
+            if (valueIdsObj instanceof Object[] valueIdsArray) {
                 valueIds = Arrays.stream(valueIdsArray)
                         .filter(obj -> obj instanceof Integer)
                         .map(obj -> (Integer) obj)
@@ -409,17 +408,25 @@ public class OdooClient {
     }
 
     public ProductTemplate searchProductTemplateByNameAndCompanyId(String name, Integer companyId) {
-        val domain = Arrays.asList(
-                Arrays.asList(COMPANY_ID, EQUALS, companyId),
-                Arrays.asList(NAME, EQUALS, name)
-        );
+        val domain = new ArrayList<List<?>>();
+        domain.add(Arrays.asList(NAME, EQUALS, name));
+
+        // Only add company filter if companyId is provided
+        if (companyId != null) {
+            domain.add(Arrays.asList(COMPANY_ID, EQUALS, companyId));
+        }
+
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), PRODUCT_TEMPLATE, ProductTemplate.class);
     }
 
     public ProductProduct findProductVariant(Integer templateId, List<Integer> attributeValueIds, Integer companyId) {
         val domain = new ArrayList<List<?>>();
         domain.add(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, templateId));
-        domain.add(Arrays.asList(COMPANY_ID, EQUALS, companyId));
+
+        // Only add company filter if companyId is provided
+        if (companyId != null) {
+            domain.add(Arrays.asList(COMPANY_ID, EQUALS, companyId));
+        }
 
         List<Integer> templateAttributeValueIds = new ArrayList<>();
 
@@ -447,7 +454,11 @@ public class OdooClient {
         }
 
         Map<String, Object> context = new ConcurrentHashMap<>();
-        context.put(FIELDS, Arrays.asList(ID, NAME, DEFAULT_CODE, "product_template_attribute_value_ids", COMPANY_ID));
+        List<String> fields = new ArrayList<>(Arrays.asList(ID, NAME, DEFAULT_CODE, "product_template_attribute_value_ids"));
+        if (companyId != null) {
+            fields.add(COMPANY_ID);
+        }
+        context.put(FIELDS, fields);
 
         val results = performSearch(domain, context, PRODUCT_PRODUCT);
 
@@ -462,6 +473,16 @@ public class OdooClient {
         return createEntity(purchaseOrder, "purchase.order");
     }
 
+    public Integer createSalesOrder(SalesOrder salesOrder) throws Exception {
+        return createEntity(salesOrder, "sale.order");
+    }
+
+    public Integer searchRouteByName(String routeName) {
+        val domain = Collections.singletonList(Arrays.asList(NAME, EQUALS, routeName));
+        val route = searchSingleEntity(domain, List.of(ID), "stock.route", Map.class);
+        return route != null ? (Integer) route.get(ID) : null;
+    }
+
     public ResPartner searchCustomerByName(String customerName) {
         val domain = Collections.singletonList(Arrays.asList(NAME, ILIKE, customerName));
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), RES_PARTNER, ResPartner.class);
@@ -469,5 +490,9 @@ public class OdooClient {
 
     public Integer createCustomer(ResPartner customer) throws IllegalAccessException, XmlRpcException {
         return createEntity(customer, RES_PARTNER);
+    }
+
+    public Integer createSupplierInfo(SupplierInfo supplierInfo) throws Exception {
+        return createEntity(supplierInfo, "product.supplierinfo");
     }
 }

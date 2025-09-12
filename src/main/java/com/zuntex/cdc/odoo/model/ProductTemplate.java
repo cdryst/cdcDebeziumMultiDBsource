@@ -10,21 +10,22 @@ import java.util.List;
  */
 @Builder
 public record ProductTemplate(
-    Integer id,
-    String name,
-    String type,
-    Integer uom_id,
-    Integer categ_id,
-    String default_code,
-    Integer company_id,
-    Integer product_tmpl_id,
-    List<List<Object>> seller_ids,
-    List<List<Object>> attribute_line_ids
+        Integer id,
+        String name,
+        String type,
+        Integer uom_id,
+        Integer categ_id,
+        String default_code,
+        Integer company_id,
+        Integer product_tmpl_id,
+        List<List<Object>> seller_ids,
+        List<List<Object>> attribute_line_ids,
+        List<Integer> route_ids  // Add this field for stock routes
 ) {
     /**
      * Default constructor for Jackson deserialization
      */
     public ProductTemplate() {
-        this(null, null, null, null, null, null, null, null, null, null);
+        this(null, null, null, null, null, null, null, null, null, null, null);
     }
 }

@@ -8,12 +8,12 @@ import lombok.Builder;
  */
 @Builder
 public record Bom(
-    Integer id,
-    Integer product_id,
-    Integer product_tmpl_id,
-    Double product_qty,
-    Object bom_line_ids,
-    Integer company_id
+        Integer id,
+        Integer product_id,
+        Integer product_tmpl_id,
+        Double product_qty,
+        Object bom_line_ids,
+        Integer company_id
 ) {
     /**
      * Default constructor for Jackson deserialization

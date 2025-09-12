@@ -8,8 +8,8 @@ import lombok.Builder;
  */
 @Builder
 public record ProductAttribute(
-    Integer id,
-    String name
+        Integer id,
+        String name
 ) {
     /**
      * Default constructor for Jackson deserialization
