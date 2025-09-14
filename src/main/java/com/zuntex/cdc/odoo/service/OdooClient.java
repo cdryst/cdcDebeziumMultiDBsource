@@ -8,19 +8,21 @@ import com.zuntex.cdc.odoo.model.ProductAttribute;
 import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductProduct;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
-import com.zuntex.cdc.odoo.model.PurchaseOrder;
+import com.zuntex.cdc.odoo.model.ResCompany;
 import com.zuntex.cdc.odoo.model.ResPartner;
 import com.zuntex.cdc.odoo.model.SalesOrder;
+import com.zuntex.cdc.odoo.model.SupplierInfo;
 import com.zuntex.cdc.odoo.model.UnitOfMeasure;
 import com.zuntex.cdc.utils.PojoConverter;
 import lombok.val;
-import org.apache.xmlrpc.XmlRpcException;
-import org.apache.xmlrpc.client.XmlRpcClient;
-import org.apache.xmlrpc.client.XmlRpcClientConfigImpl;
 import org.springframework.util.CollectionUtils;
 
-import java.net.MalformedURLException;
+import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -28,13 +30,18 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
-import java.util.Date;
-import com.zuntex.cdc.odoo.model.SupplierInfo;
+
+import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
+import static org.springframework.util.MimeTypeUtils.APPLICATION_JSON_VALUE;
 
 public class OdooClient {
+
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(OdooClient.class);
 
     private static final String CREATE = "create";
     private static final String SEARCH_READ = "search_read";
@@ -66,8 +73,7 @@ public class OdooClient {
     private final String username;
 
     private Integer uid; // User ID after authentication
-    private XmlRpcClient objectClient;
-
+    private HttpClient httpClient;
     private final ObjectMapper objectMapper;
 
     public OdooClient(final String url, final String db,
@@ -77,39 +83,37 @@ public class OdooClient {
         this.token = token;
         this.username = username;
 
-        connect();
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(30))
+                .build();
 
-        objectMapper = new ObjectMapper();
-        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.objectMapper = new ObjectMapper();
+        this.objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+        connect();
     }
 
     private void connect() {
-        val config = new XmlRpcClientConfigImpl();
-
         try {
-            config.setServerURL(URI.create(url + "/xmlrpc/2/common").toURL());
-        } catch (MalformedURLException e) {
-            throw new RuntimeException("Invalid Odoo URL", e);
+            JsonRpcRequest.Params authParams = JsonRpcRequest.Params.builder()
+                    .service("common")
+                    .method("authenticate")
+                    .args(Arrays.asList(db, username, token, Map.of()))
+                    .build();
+
+            JsonRpcRequest request = new JsonRpcRequest("call", authParams, UUID.randomUUID().toString());
+
+            JsonRpcResponse response = sendRequest(request);
+
+            if (response.getError() != null) {
+                throw new RuntimeException("Authentication failed: " + response.getError().getMessage());
+            }
+
+            this.uid = (Integer) response.getResult();
+
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to connect to Odoo", e);
         }
-
-        val common = new XmlRpcClient();
-        common.setConfig(config);
-
-        try {
-            this.uid = (Integer) common.execute(config, "authenticate", Arrays.asList(db, username, token, Map.of()));
-
-        } catch (XmlRpcException e) {
-            throw new RuntimeException(e);
-        }
-
-        val objectConfig = new XmlRpcClientConfigImpl();
-        try {
-            objectConfig.setServerURL(URI.create(url + "/xmlrpc/2/object").toURL());
-        } catch (MalformedURLException e) {
-            throw new RuntimeException("Invalid Odoo URL", e);
-        }
-        objectClient = new XmlRpcClient();
-        objectClient.setConfig(objectConfig);
     }
 
     /**
@@ -139,7 +143,7 @@ public class OdooClient {
      * @param model  The Odoo model name
      * @return The ID of the created entity
      */
-    private <T> Integer createEntity(T entity, String model) throws IllegalAccessException, XmlRpcException {
+    private <T> Integer createEntity(T entity, String model) throws IllegalAccessException, JsonRpcException {
         Map<String, Object> entityData = PojoConverter.convertToMap(entity);
         return (Integer) execute(model, CREATE, Collections.singletonList(entityData));
     }
@@ -197,7 +201,7 @@ public class OdooClient {
         }
     }
 
-    public void updateBomLines(Integer bomId, List<List<Object>> newBomLineCommands) throws XmlRpcException {
+    public void updateBomLines(Integer bomId, List<List<Object>> newBomLineCommands) throws JsonRpcException {
         Map<String, Object> updateData = new ConcurrentHashMap<>();
         updateData.put("bom_line_ids", newBomLineCommands);
 
@@ -222,9 +226,9 @@ public class OdooClient {
     }
 
     public Category searchCategoryByNameAndCompanyId(String name, Integer companyId) {
-        val domain = Arrays.asList(
-                Arrays.asList(COMPANY_ID, EQUALS, companyId),
+        val domain = List.of(
                 Arrays.asList(NAME, ILIKE, name)
+                // Remove company_id filter since product.category doesn't have this field
         );
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), PRODUCT_CATEGORY, Category.class);
     }
@@ -245,7 +249,7 @@ public class OdooClient {
         Object result;
         try {
             result = execute(model, SEARCH_READ, args);
-        } catch (XmlRpcException e) {
+        } catch (JsonRpcException e) {
             return Collections.emptyList();
         }
 
@@ -264,11 +268,55 @@ public class OdooClient {
         return resultList;
     }
 
-    private Object execute(String model, String method, List<?> args) throws XmlRpcException {
-        return objectClient.execute("execute_kw", Arrays.asList(db, uid, token, model, method, args));
+    private Object execute(String model, String method, List<?> args) throws JsonRpcException {
+        JsonRpcRequest.Params executeParams = JsonRpcRequest.Params.builder()
+                .service("object")
+                .method("execute_kw")
+                .args(Arrays.asList(db, uid, token, model, method, args))
+                .build();
+
+        JsonRpcRequest request = new JsonRpcRequest("call", executeParams, UUID.randomUUID().toString());
+
+        JsonRpcResponse response = sendRequest(request);
+
+        if (response.getError() != null) {
+            val errorData = Optional.of(response.getError())
+                    .map(JsonRpcResponse.JsonRpcError::getData)
+                    .map(Object::toString)
+                    .orElse(response.getError().getMessage());
+            LOGGER.info(errorData);
+            throw new JsonRpcException(response.getError().getCode(),
+                    errorData, response.getError().getData());
+        }
+
+        return response.getResult();
     }
 
-    public Integer createProductAttributeValue(ProductAttributeValue attributeValue) throws IllegalAccessException, XmlRpcException {
+    private JsonRpcResponse sendRequest(JsonRpcRequest request) throws JsonRpcException {
+        try {
+            String requestBody = objectMapper.writeValueAsString(request);
+
+            HttpRequest httpRequest = HttpRequest.newBuilder()
+                    .uri(URI.create(url + "/jsonrpc"))
+                    .header(CONTENT_TYPE, APPLICATION_JSON_VALUE)
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                    .timeout(Duration.ofSeconds(60))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() != 200) {
+                throw new JsonRpcException("HTTP error: " + response.statusCode(), null);
+            }
+
+            return objectMapper.readValue(response.body(), JsonRpcResponse.class);
+
+        } catch (IOException | InterruptedException e) {
+            throw new JsonRpcException("Failed to send JSON-RPC request", e);
+        }
+    }
+
+    public Integer createProductAttributeValue(ProductAttributeValue attributeValue) throws IllegalAccessException, JsonRpcException {
         return createEntity(attributeValue, PRODUCT_ATTRIBUTE_VALUE);
     }
 
@@ -277,7 +325,7 @@ public class OdooClient {
                 Arrays.asList(DEFAULT_CODE, EQUALS, filterValue),
                 Arrays.asList(COMPANY_ID, EQUALS, companyId)
         );
-        return searchSingleEntity(domain, Arrays.asList(ID, NAME), PRODUCT_PRODUCT, ProductProduct.class);
+        return searchSingleEntity(domain, Arrays.asList(ID, NAME, PRODUCT_TMPL_ID), PRODUCT_PRODUCT, ProductProduct.class);
     }
 
     public ResPartner searchSupplierByNameAndCompanyId(String filterValue, Integer companyId) {
@@ -289,24 +337,23 @@ public class OdooClient {
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), RES_PARTNER, ResPartner.class);
     }
 
-    public Integer createResPartner(ResPartner partner) throws IllegalAccessException, XmlRpcException {
+    public Integer createResPartner(ResPartner partner) throws IllegalAccessException, JsonRpcException {
         return createEntity(partner, RES_PARTNER);
     }
 
-    public UnitOfMeasure searchUomByNameAndCompanyId(String filterValue, Integer companyId) {
-        val domain = Arrays.asList(
-                Arrays.asList(COMPANY_ID, EQUALS, companyId),
+    public UnitOfMeasure searchUomByName(String filterValue) {
+        val domain = List.of(
                 Arrays.asList(NAME, ILIKE, filterValue)
         );
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), "uom.uom", UnitOfMeasure.class);
     }
 
-    public Integer createProductTemplate(ProductTemplate product) throws IllegalAccessException, XmlRpcException {
+    public Integer createProductTemplate(ProductTemplate product) throws IllegalAccessException, JsonRpcException {
         return createEntity(product, PRODUCT_TEMPLATE);
     }
 
     public void mergeProductTemplateAttributes(Integer templateId, Integer sizeAttributeId, Set<Integer> newSizeIds,
-                                               Integer colorAttributeId, Set<Integer> newColorIds) throws XmlRpcException {
+                                               Integer colorAttributeId, Set<Integer> newColorIds) throws JsonRpcException {
         val domain = List.of(Arrays.asList(PRODUCT_TMPL_ID, EQUALS, templateId));
         val context = Map.of(FIELDS, Arrays.asList(ID, ATTRIBUTE_ID, VALUE_IDS));
 
@@ -469,10 +516,6 @@ public class OdooClient {
         return objectMapper.convertValue(results.getFirst(), ProductProduct.class);
     }
 
-    public Integer createPurchaseOrder(PurchaseOrder purchaseOrder) throws Exception {
-        return createEntity(purchaseOrder, "purchase.order");
-    }
-
     public Integer createSalesOrder(SalesOrder salesOrder) throws Exception {
         return createEntity(salesOrder, "sale.order");
     }
@@ -488,11 +531,19 @@ public class OdooClient {
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), RES_PARTNER, ResPartner.class);
     }
 
-    public Integer createCustomer(ResPartner customer) throws IllegalAccessException, XmlRpcException {
+    public Integer createCustomer(ResPartner customer) throws IllegalAccessException, JsonRpcException {
         return createEntity(customer, RES_PARTNER);
     }
 
-    public Integer createSupplierInfo(SupplierInfo supplierInfo) throws Exception {
+    public Integer createSupplierInfo(SupplierInfo supplierInfo) throws JsonRpcException, IllegalAccessException {
         return createEntity(supplierInfo, "product.supplierinfo");
+    }
+
+    public ResCompany searchPartnerByCompanyId(Integer companyId) {
+        val domain = List.of(
+                Arrays.asList(ID, EQUALS, companyId)
+        );
+
+        return searchSingleEntity(domain, Arrays.asList(ID, NAME, "partner_id"), "res.company", ResCompany.class);
     }
 }

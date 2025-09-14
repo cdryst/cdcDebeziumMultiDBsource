@@ -2,8 +2,6 @@ package com.zuntex.cdc.odoo.model;
 
 import lombok.Builder;
 
-import java.util.Date;
-
 /**
  * Immutable record for SupplierInfo data.
  * Maintains exact field names for Odoo compatibility.
@@ -16,14 +14,15 @@ public record SupplierInfo(
         Integer product_tmpl_id,
         Double price,
         Double min_qty,
-        Date date_start,
-        Date date_end,
+        String date_start,  // Changed from Date to String
+        String date_end,    // Changed from Date to String
+        Integer delay,      // Lead time in days
         Integer currency_id
 ) {
     /**
      * Default constructor for Jackson deserialization
      */
     public SupplierInfo() {
-        this(null, null, null, null, null, null, null, null, null);
+        this(null, null, null, null, null, null, null, null, null, null);
     }
 }

@@ -81,10 +81,10 @@ class CdcPostgresApplicationTests {
         ProductTemplate mockProductTemplate = ProductTemplate.builder().id(100).build();
         when(odooClient.searchProductTemplateByNameAndCompanyId(anyString(), any())).thenReturn(mockProductTemplate);
 
-        // Mock ProductProduct
+        // Mock ProductProduct - Fix: match actual call signature (templateId, attributeValueIds, companyId)
         ProductProduct mockProduct = ProductProduct.builder().id(200).build();
-        when (odooClient.findProductVariant(anyInt(), anyList(), anyInt())).thenReturn(mockProduct);
-        when(odooClient.searchProductByDefaultCodeAndCompanyId(anyString(), any())).thenReturn(mockProduct); // Return null to trigger creation
+        when(odooClient.findProductVariant(anyInt(), anyList(), any())).thenReturn(mockProduct);
+        when(odooClient.searchProductByDefaultCodeAndCompanyId(anyString(), any())).thenReturn(mockProduct);
 
         // Mock Bom
         when(odooClient.createBom(any(Bom.class))).thenReturn(500);
@@ -130,9 +130,9 @@ class CdcPostgresApplicationTests {
         ResPartner mockCustomer = ResPartner.builder().id(100).build();
         when(odooClient.searchCustomerByName(anyString())).thenReturn(mockCustomer);
         
-        // Mock ProductTemplate for style search
+        // Mock ProductTemplate for style search - Fix: use any() to allow null companyId
         ProductTemplate mockProductTemplate = ProductTemplate.builder().id(200).build();
-        when(odooClient.searchProductTemplateByNameAndCompanyId(anyString(), anyInt())).thenReturn(mockProductTemplate);
+        when(odooClient.searchProductTemplateByNameAndCompanyId(anyString(), any())).thenReturn(mockProductTemplate);
         
         // Mock ProductAttribute for size and color
         ProductAttribute mockSizeAttribute = ProductAttribute.builder().id(1).build();
@@ -147,23 +147,23 @@ class CdcPostgresApplicationTests {
             .thenReturn(mockSizeVariant)
             .thenReturn(mockColorVariant);
         
-        // Mock ProductProduct for variant search
+        // Mock ProductProduct for variant search - Fix: use any() for companyId to allow null
         ProductProduct mockProductVariant = ProductProduct.builder().id(300).build();
-        when(odooClient.findProductVariant(anyInt(), anyList(), anyInt())).thenReturn(mockProductVariant);
+        when(odooClient.findProductVariant(anyInt(), anyList(), any())).thenReturn(mockProductVariant);
         
-        // Mock PurchaseOrder creation
-        when(odooClient.createPurchaseOrder(any(com.zuntex.cdc.odoo.model.PurchaseOrder.class))).thenReturn(400);
+        // Mock SalesOrder creation (changed from PurchaseOrder)
+        when(odooClient.createSalesOrder(any(com.zuntex.cdc.odoo.model.SalesOrder.class))).thenReturn(400);
         
         // When
         processor.process(exchange);
         
         // Then
         verify(odooClient, times(1)).searchCustomerByName("STUSSY");
-        verify(odooClient, times(1)).searchProductTemplateByNameAndCompanyId("STUSSY A727_SP23_CAN", 2);
+        verify(odooClient, times(1)).searchProductTemplateByNameAndCompanyId("STUSSY A727_SP23_CAN", null);
         verify(odooClient, times(2)).searchProductAttributeByName(anyString());
         verify(odooClient, times(4)).searchProductAttributeValueByNameAndAttributeId(anyString(), anyInt());
-        verify(odooClient, times(2)).findProductVariant(anyInt(), anyList(), anyInt());
-        verify(odooClient, times(1)).createPurchaseOrder(any(com.zuntex.cdc.odoo.model.PurchaseOrder.class));
+        verify(odooClient, times(2)).findProductVariant(anyInt(), anyList(), any());
+        verify(odooClient, times(1)).createSalesOrder(any(com.zuntex.cdc.odoo.model.SalesOrder.class));
         
         // Verify metrics and tracing calls
         verify(metricsService, times(1)).recordCdcRecordStart(eq("123"), eq("po_po"), eq("create"));
@@ -199,7 +199,7 @@ class CdcPostgresApplicationTests {
         
         // Then - should skip processing and record skipped metrics
         verify(odooClient, times(0)).searchCustomerByName(anyString());
-        verify(odooClient, times(0)).createPurchaseOrder(any(com.zuntex.cdc.odoo.model.PurchaseOrder.class));
+        verify(odooClient, times(0)).createSalesOrder(any(com.zuntex.cdc.odoo.model.SalesOrder.class));
         verify(metricsService, times(1)).recordCdcRecordStart(eq("123"), eq("po_po"), eq("create"));
         verify(metricsService, times(1)).recordCdcEventSkipped(eq("123"), eq("po_po"), eq("approval_status_not_approved"));
         verify(metricsService, times(1)).recordCdcEventSuccess(anyString(), anyString(), anyString());

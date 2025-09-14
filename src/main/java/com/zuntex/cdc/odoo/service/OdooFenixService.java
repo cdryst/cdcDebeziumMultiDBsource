@@ -16,10 +16,11 @@ import com.zuntex.cdc.odoo.model.SalesOrder;
 import com.zuntex.cdc.odoo.model.SupplierInfo;
 import io.micrometer.core.annotation.Timed;
 import lombok.val;
-import org.apache.xmlrpc.XmlRpcException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -99,7 +100,7 @@ public class OdooFenixService {
     }
 
     public Integer newMaterialHilo(String name, Integer uomId, Integer idCategoria,
-                                   String defaultCode, Integer factoryId, Integer vendorId) throws XmlRpcException, IllegalAccessException {
+                                   String defaultCode, Integer factoryId, Integer vendorId) throws JsonRpcException, IllegalAccessException {
 
         val product = ProductTemplate.builder()
                 .name(name)
@@ -108,15 +109,6 @@ public class OdooFenixService {
                 .categ_id(idCategoria)
                 .default_code(defaultCode)
                 .company_id(factoryId)
-                .seller_ids(List.of(
-                        List.of(0, 0, Map.of(
-                                "partner_id", vendorId,
-                                "price", 0.0,  // Default price
-                                "min_qty", 0.0,  // No minimum quantity
-                                "date_start", new Date(),  // Valid from today
-                                "currency_id", 1  // Default currency
-                        ))
-                ))
                 .build();
 
         odooClient.createProductTemplate(product);
@@ -127,12 +119,26 @@ public class OdooFenixService {
             throw new RuntimeException("Failed to find ProductProduct variant for default_code: " + defaultCode + " after creating ProductTemplate");
         }
 
+        // Create supplier info record
+        SupplierInfo supplierInfo = SupplierInfo.builder()
+                .partner_id(vendorId)  // Use the partner ID from the company
+                .company_id(factoryId)
+                .product_tmpl_id(productVariant.getProductTemplateId())
+                .price(1.0)  // Set a valid price (1.0 instead of 0.0)
+                .min_qty(1.0)  // Set minimum quantity to 1.0
+                .date_start(formatDateForOdoo(LocalDate.now()))  // Start date
+                .date_end(formatDateForOdoo(LocalDate.now().plusYears(1)))  // End date (1 year from now)
+                .delay(1)  // Set reasonable lead time (1 day instead of 100)
+                .currency_id(1)  // Default currency
+                .build();
+
+        odooClient.createSupplierInfo(supplierInfo);
+
         return productVariant.id();
     }
 
     public Integer searchUnitOfMeasure(String filterValue) {
-        val uom = odooClient.searchUomByNameAndCompanyId(filterValue
-                , this.factoryId);
+        val uom = odooClient.searchUomByName(filterValue);
         return uom != null ? uom.id() : null;
     }
 
@@ -260,6 +266,19 @@ public class OdooFenixService {
                 "product_template_id", productTemplateId != null ? productTemplateId : "new"
         ));
 
+        // Get the partner ID from the factory company ID (needed for supplier info creation)
+        val factoryCompany = odooClient.searchPartnerByCompanyId(this.factoryId);
+        if (factoryCompany == null) {
+            LOGGER.error("No company found for factory company ID: {}", this.factoryId);
+            return;
+        }
+
+        Integer factoryPartnerId = factoryCompany.getPartnerId();
+        if (factoryPartnerId == null) {
+            LOGGER.error("No partner ID found in factory company: {}", this.factoryId);
+            return;
+        }
+
         Set<Integer> allSizeIds = new HashSet<>();
         Set<Integer> allColorIds = new HashSet<>();
 
@@ -352,14 +371,16 @@ public class OdooFenixService {
 
                 productTemplateId = odooClient.createProductTemplate(finishedProductTemplate);
 
-                // Create supplier info record for the Factory company
+                // Create supplier info record for the Factory partner
                 SupplierInfo supplierInfo = SupplierInfo.builder()
-                        .partner_id(this.factoryId)  // Factory company as vendor
+                        .partner_id(factoryPartnerId)  // Use the partner ID from the company
                         .company_id(this.apparelId)  // Apparel company context
                         .product_tmpl_id(productTemplateId)  // Product template ID
-                        .price(0.0)  // Default price
-                        .min_qty(0.0)  // No minimum quantity
-                        .date_start(new Date())  // Valid from today
+                        .price(1.0)  // Set a valid price (1.0 instead of 0.0)
+                        .min_qty(1.0)  // Set minimum quantity to 1.0
+                        .date_start(formatDateForOdoo(LocalDate.now()))  // Start date
+                        .date_end(formatDateForOdoo(LocalDate.now().plusYears(1)))  // End date (1 year from now)
+                        .delay(1)  // Set reasonable lead time (1 day instead of 100)
                         .currency_id(1)  // Default currency
                         .build();
 
@@ -414,6 +435,34 @@ public class OdooFenixService {
                 throw new RuntimeException("Product variant not found for template: " + productTemplateId +
                         " with size: " + sizeId + " and color: " + colorId +
                         ". This should not happen after creating the template with all attribute_line_ids.");
+            }
+
+            // Create supplier info for this specific finished product variant
+            // This is required for purchase order generation
+            try {
+                SupplierInfo variantSupplierInfo = SupplierInfo.builder()
+                        .partner_id(factoryPartnerId)  // Use the partner ID from the company
+                        .company_id(this.apparelId)  // Apparel company context
+                        .product_tmpl_id(productTemplateId)  // Product template ID
+                        .price(1.0)  // Set a valid price (1.0 instead of 0.0)
+                        .min_qty(1.0)  // Set minimum quantity to 1.0
+                        .date_start(formatDateForOdoo(LocalDate.now()))  // Start date
+                        .date_end(formatDateForOdoo(LocalDate.now().plusYears(1)))  // End date (1 year from now)
+                        .delay(1)  // Set reasonable lead time (1 day instead of 100)
+                        .currency_id(1)  // Default currency
+                        .build();
+
+                Integer variantSupplierInfoId = odooClient.createSupplierInfo(variantSupplierInfo);
+                
+                tracingService.addBusinessContext(styleName, Map.of(
+                        "variant_supplier_info_created", true,
+                        "variant_supplier_info_id", variantSupplierInfoId,
+                        "product_variant_id", finishedProductId,
+                        "variant_name", colorVariant.size + "_" + colorVariant.color
+                ));
+            } catch (Exception e) {
+                LOGGER.warn("Failed to create supplier info for finished product variant {}: {}", 
+                        colorVariant.size + "_" + colorVariant.color, e.getMessage());
             }
 
             // Add tracing for product variant resolution
@@ -702,5 +751,9 @@ public class OdooFenixService {
             ));
             return null;
         }
+    }
+
+    private String formatDateForOdoo(LocalDate date) {
+        return date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
     }
 }
