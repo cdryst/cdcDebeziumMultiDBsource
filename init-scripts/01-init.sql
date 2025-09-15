@@ -69,4 +69,4 @@ CREATE INDEX IF NOT EXISTS idx_materials_materialp_code ON materials_materialp(c
 
 -- Create publication for CDC
 DROP PUBLICATION IF EXISTS cdc_publication;
-CREATE PUBLICATION cdc_publication FOR TABLE bom_header_bom; 
+CREATE PUBLICATION cdc_publication FOR TABLE bom_header_bom, po_po;

@@ -7,7 +7,7 @@ sleep 30
 echo "LocalStack should be ready. Initializing S3 buckets for AWS services..."
 
 # Create S3 buckets for CloudWatch, Logs, and X-Ray with retry logic
-for i in {1..5}; do
+for i in {1..2}; do
   echo "Attempt $i: Creating S3 buckets..."
   
   if aws --endpoint-url=http://localhost:4566 s3 mb s3://cloudwatch 2>/dev/null; then
