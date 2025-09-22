@@ -37,9 +37,14 @@ public class OdooFenixService {
     public static final String SIZE = "talla";
     public static final String COLOR = "color";
     public static final String CONSU = "consu";
-    public static final String BUY_ROUTE = "Buy";
     public static final String MANUFACTURE_ROUTE = "Manufacture";
     public static final String MTO_ROUTE = "Replenish on Order (MTO)";
+    public static final String ZUNTEX_TO_TRANSIT = "Zuntex → Transit (to Texfor)";
+    public static final String TRANSIT_TO_TEXFOR = "Transit → Texfor (receive)";
+    public static final String BUY_TEXFOR = "Buy Texfor";
+    public static final String BUY_ZUNTEX = "Buy Zuntex";
+
+
     private final Integer factoryId;
     private final Integer apparelId;
     private final OdooClient odooClient;
@@ -100,7 +105,7 @@ public class OdooFenixService {
     }
 
     public Integer newMaterialHilo(String name, Integer uomId, Integer idCategoria,
-                                   String defaultCode, Integer factoryId, Integer vendorId) throws JsonRpcException, IllegalAccessException {
+                                   String defaultCode, Integer factoryId, Integer vendorId, Integer buyRoute) throws JsonRpcException, IllegalAccessException {
 
         val product = ProductTemplate.builder()
                 .name(name)
@@ -109,6 +114,7 @@ public class OdooFenixService {
                 .categ_id(idCategoria)
                 .default_code(defaultCode)
                 .company_id(factoryId)
+                .route_ids(List.of(buyRoute))
                 .build();
 
         odooClient.createProductTemplate(product);
@@ -352,10 +358,19 @@ public class OdooFenixService {
                 subsegment.putMetadata("odoo", "record_id", styleName);
                 subsegment.putMetadata("business", "template_name", styleName);
 
-                // Get route IDs
-                Integer buyRouteId = odooClient.searchRouteByName(BUY_ROUTE);
+                // Get route IDs with for multicompany processing
                 Integer manufactureRouteId = odooClient.searchRouteByName(MANUFACTURE_ROUTE);
                 Integer mtoRouteId = odooClient.searchRouteByName(MTO_ROUTE);
+                Integer zuntexToTransitRouteId = odooClient.searchRouteByName(ZUNTEX_TO_TRANSIT);
+                Integer transitToTexforRouteId = odooClient.searchRouteByName(TRANSIT_TO_TEXFOR);
+                Integer buyZuntexRouteId = odooClient.searchRouteByName(BUY_ZUNTEX);
+
+                if (manufactureRouteId == null) {
+                    LOGGER.warn("Manufacture route not found in Odoo. Product may not have proper replenishment rules.");
+                }
+                if (mtoRouteId == null) {
+                    LOGGER.warn("MTO route not found in Odoo. Product may not have proper replenishment rules.");
+                }
 
                 // Create product template without company_id to make it visible to both companies (Odoo recommended approach)
                 val finishedProductTemplate = ProductTemplate.builder()
@@ -364,8 +379,12 @@ public class OdooFenixService {
                         .categ_id(5) // Categoria: Producto Terminado
                         .uom_id(1)  // Unidad de medida: Unidad
                         // Remove seller_ids - we'll create supplier info separately
-                        .route_ids(buyRouteId != null && manufactureRouteId != null && mtoRouteId != null ?
-                                List.of(buyRouteId, manufactureRouteId, mtoRouteId) : null) // All three routes including MTO
+                        .route_ids(
+                                zuntexToTransitRouteId != null && mtoRouteId != null &&
+                                transitToTexforRouteId != null && manufactureRouteId != null &&
+                                buyZuntexRouteId != null ?
+                                    List.of(zuntexToTransitRouteId, mtoRouteId, transitToTexforRouteId, manufactureRouteId, buyZuntexRouteId)
+                                : null)
                         .attribute_line_ids(attributeLines)
                         .build();
 
@@ -393,7 +412,6 @@ public class OdooFenixService {
                         "supplier_info_created", true,
                         "supplier_info_id", supplierInfoId,
                         "factory_seller_id", this.factoryId,
-                        "buy_route_id", BUY_ROUTE,
                         "manufacture_route_id", MANUFACTURE_ROUTE
                 ));
             }
@@ -437,33 +455,9 @@ public class OdooFenixService {
                         ". This should not happen after creating the template with all attribute_line_ids.");
             }
 
-            // Create supplier info for this specific finished product variant
-            // This is required for purchase order generation
-            try {
-                SupplierInfo variantSupplierInfo = SupplierInfo.builder()
-                        .partner_id(factoryPartnerId)  // Use the partner ID from the company
-                        .company_id(this.apparelId)  // Apparel company context
-                        .product_tmpl_id(productTemplateId)  // Product template ID
-                        .price(1.0)  // Set a valid price (1.0 instead of 0.0)
-                        .min_qty(1.0)  // Set minimum quantity to 1.0
-                        .date_start(formatDateForOdoo(LocalDate.now()))  // Start date
-                        .date_end(formatDateForOdoo(LocalDate.now().plusYears(1)))  // End date (1 year from now)
-                        .delay(1)  // Set reasonable lead time (1 day instead of 100)
-                        .currency_id(1)  // Default currency
-                        .build();
-
-                Integer variantSupplierInfoId = odooClient.createSupplierInfo(variantSupplierInfo);
-                
-                tracingService.addBusinessContext(styleName, Map.of(
-                        "variant_supplier_info_created", true,
-                        "variant_supplier_info_id", variantSupplierInfoId,
-                        "product_variant_id", finishedProductId,
-                        "variant_name", colorVariant.size + "_" + colorVariant.color
-                ));
-            } catch (Exception e) {
-                LOGGER.warn("Failed to create supplier info for finished product variant {}: {}", 
-                        colorVariant.size + "_" + colorVariant.color, e.getMessage());
-            }
+            // Remove the duplicate supplier info creation for each variant
+            // Supplier info is already created at the product template level (lines 375-387)
+            // and applies to all variants of that template
 
             // Add tracing for product variant resolution
             tracingService.addBusinessContext(styleName, Map.of(
@@ -509,8 +503,10 @@ public class OdooFenixService {
 
                                 Integer uomId = this.searchUnitOfMeasure(line.measure);
 
+                                Integer buyTexforRouteId = odooClient.searchRouteByName(BUY_TEXFOR);
+
                                 idMaterialOdoo = this.newMaterialHilo(
-                                        line.name, uomId, idCategoriaHilo, line.default_code, this.factoryId, vendorId);
+                                        line.name, uomId, idCategoriaHilo, line.default_code, this.factoryId, vendorId, buyTexforRouteId);
                             }
                         }
 
@@ -679,7 +675,7 @@ public class OdooFenixService {
                 return;
             }
 
-            // Create sales order in confirmed state
+            // Create sales order in draft state first to avoid immediate stock procurement
             SalesOrder salesOrder = SalesOrder.builder()
                     .partner_id(customerId)  // Customer is correct for sales order
                     .name(poHeader.cpo)
@@ -689,21 +685,39 @@ public class OdooFenixService {
                     .date_order(new Date())
                     .commitment_date(poHeader.exportationDate)
                     .origin("CDC-" + poHeader.cpo)
-                    .state("sale")  // Create in confirmed state
+                    .state("draft")  // Create in draft state first
                     .build();
 
             Integer salesOrderId = odooClient.createSalesOrder(salesOrder);
 
-            tracingService.addBusinessContext(styleName, Map.of(
-                    "sales_order_created", true,
-                    "sales_order_id", salesOrderId,
-                    "sales_order_state", "sale",  // Confirmed state
-                    "po_external_id", poHeader.cpo,
-                    "lines_count", salesOrderLines.size()
-            ));
+            // Confirm the sales order after creation
+            try {
+                odooClient.confirmSalesOrder(salesOrderId);
+                
+                tracingService.addBusinessContext(styleName, Map.of(
+                        "sales_order_created", true,
+                        "sales_order_id", salesOrderId,
+                        "sales_order_state", "sale",  // Confirmed state
+                        "po_external_id", poHeader.cpo,
+                        "lines_count", salesOrderLines.size()
+                ));
 
-            LOGGER.info("Created confirmed sales order {} for customer {} with {} lines",
-                    salesOrderId, customer.name, salesOrderLines.size());
+                LOGGER.info("Created and confirmed sales order {} for customer {} with {} lines",
+                        salesOrderId, customer.name, salesOrderLines.size());
+                        
+            } catch (Exception confirmException) {
+                LOGGER.warn("Failed to confirm sales order {} for customer {}, keeping in draft state. Error: {}", 
+                        salesOrderId, customer.name, confirmException.getMessage());
+                
+                tracingService.addBusinessContext(styleName, Map.of(
+                        "sales_order_created", true,
+                        "sales_order_id", salesOrderId,
+                        "sales_order_state", "draft",  // Draft state due to confirmation failure
+                        "po_external_id", poHeader.cpo,
+                        "lines_count", salesOrderLines.size(),
+                        "confirmation_error", confirmException.getMessage()
+                ));
+            }
 
         } catch (Exception e) {
             LOGGER.error("Error processing sales order header: {}", poHeader.cpo, e);

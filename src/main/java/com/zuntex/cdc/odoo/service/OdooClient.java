@@ -520,6 +520,10 @@ public class OdooClient {
         return createEntity(salesOrder, "sale.order");
     }
 
+    public void confirmSalesOrder(Integer salesOrderId) throws Exception {
+        execute("sale.order", "action_confirm", List.of(List.of(salesOrderId)));
+    }
+
     public Integer searchRouteByName(String routeName) {
         val domain = Collections.singletonList(Arrays.asList(NAME, EQUALS, routeName));
         val route = searchSingleEntity(domain, List.of(ID), "stock.route", Map.class);
