@@ -1,19 +1,24 @@
 package com.zuntex.cdc.odoo.model;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-@Data
+/**
+ * Immutable record for Bom data.
+ * Maintains exact field names for Odoo compatibility.
+ */
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class Bom {
-    private Integer id;
-    private Integer product_id;
-    private Integer product_tmpl_id;
-    private Double product_qty;
-    private Object bom_line_ids;
-    private Integer company_id;
+public record Bom(
+        Integer id,
+        Integer product_id,
+        Integer product_tmpl_id,
+        Double product_qty,
+        Object bom_line_ids,
+        Integer company_id
+) {
+    /**
+     * Default constructor for Jackson deserialization
+     */
+    public Bom() {
+        this(null, null, null, null, null, null);
+    }
 }

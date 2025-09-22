@@ -1,16 +1,21 @@
 package com.zuntex.cdc.odoo.model;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-@Data
+/**
+ * Immutable record for ProductAttributeValue data.
+ * Maintains exact field names for Odoo compatibility.
+ */
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class ProductAttributeValue {
-    private Integer id;
-    private String name;
-    private Integer attribute_id;
+public record ProductAttributeValue(
+        Integer id,
+        String name,
+        Integer attribute_id
+) {
+    /**
+     * Default constructor for Jackson deserialization
+     */
+    public ProductAttributeValue() {
+        this(null, null, null);
+    }
 }

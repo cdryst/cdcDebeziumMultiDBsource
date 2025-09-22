@@ -4,6 +4,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Optional;
+
 /**
  * Service for managing CloudWatch metrics with record ID as the main tracking key.
  * This service provides comprehensive metrics collection for CDC events and Odoo operations.
@@ -98,11 +100,11 @@ public class CdcMetricsService {
                 "service", "cdc-postgres",
                 "operation", operation,
                 "record_id", recordId,
-                "error_type", error.getClass().getSimpleName()
+                "error_type", Optional.ofNullable(error).map(Exception::getClass).map(Class::getSimpleName).orElse("unknown")
         ).increment();
         
         LOGGER.debug("Recorded failed Odoo operation: {} for record {} | Error: {}",
-                operation, recordId, error.getMessage());
+                operation, recordId, Optional.ofNullable(error).map(Exception::getMessage).orElse(""));
     }
     
     /**

@@ -1,20 +1,45 @@
 package com.zuntex.cdc.odoo.model;
 
-import lombok.AllArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-@Data
+/**
+ * Immutable record for ProductProduct data.
+ * Maintains exact field names for Odoo compatibility.
+ */
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class ProductProduct {
-    private Integer id;
-    private String name;
-    private String default_code;
-    private Integer product_tmpl_id;
-    private List<List<Object>> attribute_line_ids;
+public record ProductProduct(
+        Integer id,
+        String name,
+        String default_code,
+        @JsonProperty("product_tmpl_id")
+        Object product_tmpl_id,  // Can be Integer or List<Object> [id, display_name]
+        List<List<Object>> attribute_line_ids
+) {
+    /**
+     * Default constructor for Jackson deserialization
+     */
+    public ProductProduct() {
+        this(null, null, null, null, null);
+    }
+    
+    /**
+     * Helper method to extract the ID from product_tmpl_id
+     * Handles both Integer and List<Object> formats
+     */
+    public Integer getProductTemplateId() {
+        if (product_tmpl_id instanceof Integer) {
+            return (Integer) product_tmpl_id;
+        } else if (product_tmpl_id instanceof List) {
+            @SuppressWarnings("unchecked")
+            List<Object> list = (List<Object>) product_tmpl_id;
+            if (!list.isEmpty() && list.getFirst() instanceof Integer) {
+                return (Integer) list.getFirst();
+            }
+        }
+        return null;
+    }
+
 }

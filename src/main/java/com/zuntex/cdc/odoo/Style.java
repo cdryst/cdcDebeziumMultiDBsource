@@ -8,7 +8,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Style {
     /**
-     * Nombre “comercial” (último name del JSON)
+     * Nombre "comercial" (último name del JSON)
      */
     public String description;
 
@@ -21,5 +21,7 @@ public class Style {
     public Integer externalId;
 
     public List<ColorVariant> colors;
+
+    public List<PoHeader> cpos;
 
 }

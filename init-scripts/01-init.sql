@@ -1,8 +1,3 @@
--- Enable logical replication for CDC
-ALTER SYSTEM SET wal_level = logical;
-ALTER SYSTEM SET max_replication_slots = 10;
-ALTER SYSTEM SET max_wal_senders = 10;
-
 -- Create tables for CDC testing
 CREATE TABLE IF NOT EXISTS clients_client (
     id SERIAL PRIMARY KEY,
@@ -37,6 +32,17 @@ CREATE TABLE IF NOT EXISTS bom_header_bom (
     json_data JSONB NOT NULL
 );
 
+create table po_po
+(
+    id                     bigserial primary key,
+    po_number              varchar(255)             not null,
+    clients_delivery_place varchar(255),
+    path_to_po             varchar(255),
+    status                 varchar(3)               not null,
+    json_data              jsonb
+);
+
+
 -- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_clients_client_email ON clients_client(email);
 CREATE INDEX IF NOT EXISTS idx_bom_version ON bom(version);
@@ -63,4 +69,4 @@ CREATE INDEX IF NOT EXISTS idx_materials_materialp_code ON materials_materialp(c
 
 -- Create publication for CDC
 DROP PUBLICATION IF EXISTS cdc_publication;
-CREATE PUBLICATION cdc_publication FOR TABLE bom_header_bom; 
+CREATE PUBLICATION cdc_publication FOR TABLE bom_header_bom, po_po;

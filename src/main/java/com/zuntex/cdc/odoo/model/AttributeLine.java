@@ -1,17 +1,22 @@
 package com.zuntex.cdc.odoo.model;
 
-
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
-import lombok.Data;
 
 import java.util.List;
 
-@Data
+/**
+ * Immutable record for AttributeLine data.
+ * Maintains exact field names for Odoo compatibility.
+ */
 @Builder
-public class AttributeLine {
-    @JsonProperty("attribute_id")
-    private Integer attribute_id;
-    @JsonProperty("value_ids")
-    private List<Object> value_ids;
+public record AttributeLine(
+        Integer attribute_id,
+        List<Object> value_ids
+) {
+    /**
+     * Default constructor for Jackson deserialization
+     */
+    public AttributeLine() {
+        this(null, null);
+    }
 }

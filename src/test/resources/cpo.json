@@ -1,0 +1,28 @@
+{
+  "customer": {
+    "name": "STUSSY",
+    "externalID": 6
+  },
+  "style": {
+    "name": "A727_SP23_CAN",
+    "description": "",
+    "cpos": [
+      {
+        "cpo": "BUY2025123ABC",
+        "exportationDate": "01/12/2025",
+        "colors": [
+          {
+            "color": "JK3 TNF BLACK",
+            "size": "S",
+            "qty": 350
+          },
+          {
+            "color": "HCP LUPINE",
+            "size": "M",
+            "qty": 50
+          }
+        ]
+      }
+    ]
+  }
+}
