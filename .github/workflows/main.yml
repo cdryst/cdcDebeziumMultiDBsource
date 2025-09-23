@@ -74,16 +74,16 @@ jobs:
             DB_NAME=${{ env.DB_NAME }}
             TABLE_INCLUDE_LIST=public.clients_client,public.materials_materialp,public.bom_header_bom,public.materials_masterthread_material,public.bom_header_style,public.materials_masterthreadcode
             DB_HOST=${{ secrets.DB_HOST }}
-            ODOO_COMPANY_MANUFACTURA=2
+            ODOO_COMPANY_MANUFACTURA=${{ env.ODOO_COMPANY_MANUFACTURA }}
             ODOO_TOKEN=${{ secrets.ODOO_TOKEN }}
-            ODOO_COMPANY_COMERCIAL=1
+            ODOO_COMPANY_COMERCIAL=${{ env.ODOO_COMPANY_COMERCIAL }}
             ODOO_USERNAME=${{ secrets.ODOO_USERNAME }}
             DB_USERNAME=${{ secrets.DB_USERNAME }}
             ODOO_PASSWORD=${{ secrets.ODOO_PASSWORD }}
             TOPIC_PREFIX=fenix
-            ODOO_DB=zuntex
-            ODOO_URL=https://zuntexapparel.com/
-            ODOO_UID=2
+            ODOO_DB=${{ env.ODOO_DB }}
+            ODOO_URL=${{ env.ODOO_URL }}
+            ODOO_UID=${{ env.ODOO_UID }}
             DB_PASSWORD=${{ secrets.DB_PASSWORD }}
 
       - name: Deploy Amazon ECS task definition
