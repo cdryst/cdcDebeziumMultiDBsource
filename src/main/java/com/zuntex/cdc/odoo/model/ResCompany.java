@@ -1,11 +1,13 @@
 package com.zuntex.cdc.odoo.model;
 
-import java.util.List;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 
-public record ResCompany (
+public record ResCompany(
         Integer id,
         String name,
-        List<Object> partner_id,  // Many2one field returns [ID, Name] array
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer partner_id,  // Many2one field returns [ID, Name] array
+        @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer company_id
 ) {
     /**
@@ -13,12 +15,5 @@ public record ResCompany (
      */
     public ResCompany() {
         this(null, null, null, null);
-    }
-    
-    public Integer getPartnerId() {
-        if (partner_id != null && !partner_id.isEmpty()) {
-            return (Integer) partner_id.get(0);  // First element is the ID
-        }
-        return null;
     }
 }

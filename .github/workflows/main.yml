@@ -68,11 +68,10 @@ jobs:
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ steps.build-image.outputs.image }}
           environment-variables: |
-            OFFSET_STORAGE_FILE_NAME=offsetStorage.dat
-            DB_PORT=5432
-            SCHEMA_INCLUDE_LIST=public
+            DB_PORT=${{ secrets.DB_PORT }}
+            SCHEMA_INCLUDE_LIST=${{ env.SCHEMA_INCLUDE_LIST }}
             DB_NAME=${{ env.DB_NAME }}
-            TABLE_INCLUDE_LIST=public.clients_client,public.materials_materialp,public.bom_header_bom,public.materials_masterthread_material,public.bom_header_style,public.materials_masterthreadcode
+            TABLE_INCLUDE_LIST=${{ env.TABLE_INCLUDE_LIST }}
             DB_HOST=${{ secrets.DB_HOST }}
             ODOO_COMPANY_MANUFACTURA=${{ env.ODOO_COMPANY_MANUFACTURA }}
             ODOO_TOKEN=${{ secrets.ODOO_TOKEN }}
@@ -80,11 +79,23 @@ jobs:
             ODOO_USERNAME=${{ secrets.ODOO_USERNAME }}
             DB_USERNAME=${{ secrets.DB_USERNAME }}
             ODOO_PASSWORD=${{ secrets.ODOO_PASSWORD }}
-            TOPIC_PREFIX=fenix
+            TOPIC_PREFIX=${{ env.TOPIC_PREFIX }}
             ODOO_DB=${{ env.ODOO_DB }}
             ODOO_URL=${{ env.ODOO_URL }}
             ODOO_UID=${{ env.ODOO_UID }}
             DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+            OFFSET_DB_HOST=${{ secrets.OFFSET_DB_HOST }}
+            OFFSET_DB_USER=${{ secrets.OFFSET_DB_USER }}
+            OFFSET_DB_PASSWORD=${{ secrets.OFFSET_DB_PASSWORD }}
+            OFFSET_DB_PORT=${{ secrets.OFFSET_DB_PORT }}
+            OFFSET_DB_NAME=${{ secrets.OFFSET_DB_NAME }}
+            MSSQL_HOST=${{ secrets.MSSQL_HOST }}
+            MSSQL_DATABASE_PORT=${{ secrets.MSSQL_DATABASE_PORT }}
+            MSSQL_DB=${{ env.MSSQL_DB }}
+            MSSQL_USERNAME=${{ secrets.MSSQL_USERNAME }}
+            MSSQL_PASSWORD=${{ secrets.MSSQL_PASSWORD }}
+            MSSQL_TOPIC_PREFIX=${{ env.MSSQL_TOPIC_PREFIX }}
+            MSSQL_TABLE_INCLUDE_LIST=${{ env.MSSQL_TABLE_INCLUDE_LIST }}
 
       - name: Deploy Amazon ECS task definition
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2

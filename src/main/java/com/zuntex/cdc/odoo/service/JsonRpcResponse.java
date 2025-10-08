@@ -7,11 +7,11 @@ import lombok.Data;
 public class JsonRpcResponse {
     @JsonProperty("jsonrpc")
     private String jsonrpc;
-    
+
     private Object result;
     private JsonRpcError error;
     private String id;
-    
+
     @Data
     public static class JsonRpcError {
         private int code;

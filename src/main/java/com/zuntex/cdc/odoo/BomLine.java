@@ -9,16 +9,18 @@ import java.math.BigDecimal;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Data
 public class BomLine {
-
     @JsonProperty("master_id")
-    public String master_id;
-
-    public String default_code;
-    public String name;
-
-    public BigDecimal product_qty;
-    public Integer product_id;
-    public String measure;
-
-    public String vendor;
+    private String masterId;
+    @JsonProperty("default_code")
+    private String defaultCode;
+    private String name;
+    @JsonProperty("product_qty")
+    private BigDecimal productQty;
+    @JsonProperty("product_id")
+    private Integer productId;
+    private String measure;
+    private String vendor;
+    private Double weight;
+    @JsonProperty("operation_id")
+    private Integer operationId;
 }

@@ -1,6 +1,7 @@
 package com.zuntex.cdc.odoo.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import lombok.Builder;
 
 import java.util.List;
@@ -14,8 +15,9 @@ public record ProductProduct(
         Integer id,
         String name,
         String default_code,
-        @JsonProperty("product_tmpl_id")
-        Object product_tmpl_id,  // Can be Integer or List<Object> [id, display_name]
+        @JsonProperty("productTmplId")
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer product_tmpl_id,  // Now handled by deserializer
         List<List<Object>> attribute_line_ids
 ) {
     /**
@@ -24,22 +26,4 @@ public record ProductProduct(
     public ProductProduct() {
         this(null, null, null, null, null);
     }
-    
-    /**
-     * Helper method to extract the ID from product_tmpl_id
-     * Handles both Integer and List<Object> formats
-     */
-    public Integer getProductTemplateId() {
-        if (product_tmpl_id instanceof Integer) {
-            return (Integer) product_tmpl_id;
-        } else if (product_tmpl_id instanceof List) {
-            @SuppressWarnings("unchecked")
-            List<Object> list = (List<Object>) product_tmpl_id;
-            if (!list.isEmpty() && list.getFirst() instanceof Integer) {
-                return (Integer) list.getFirst();
-            }
-        }
-        return null;
-    }
-
 }

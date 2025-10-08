@@ -1,7 +1,9 @@
 package com.zuntex.cdc.observability;
 
-import com.amazonaws.xray.AWSXRay;
 import com.amazonaws.xray.entities.Segment;
+import com.amazonaws.xray.entities.Subsegment;
+import com.zuntex.cdc.utils.CdcConstants;
+import com.zuntex.cdc.utils.LoggingUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,70 +20,76 @@ public class CdcTracingService {
     /**
      * Add business context to the current trace.
      *
+     * @param segment         The X-Ray segment to add context to
      * @param recordId        The record ID
      * @param businessContext Map of business context attributes
      */
-    public void addBusinessContext(String recordId, Map<String, Object> businessContext) {
-
-        Segment currentSegment = AWSXRay.getCurrentSegment();
-        if (currentSegment != null) {
-            for (Map.Entry<String, Object> entry : businessContext.entrySet()) {
-                currentSegment.putMetadata("business", entry.getKey(), entry.getValue());
+    public void addBusinessContext(final Segment segment, final String recordId, final Map<String, Object> businessContext) {
+        if (segment != null) {
+            for (final Map.Entry<String, Object> entry : businessContext.entrySet()) {
+                segment.putMetadata(CdcConstants.FIELD_BUSINESS, entry.getKey(), entry.getValue());
             }
 
-            currentSegment.putMetadata("business", "entity_id", recordId);
+            segment.putMetadata(CdcConstants.FIELD_BUSINESS, "entity_id", recordId);
 
             LOGGER.debug("Added business context for record {}: {}", recordId, businessContext);
         }
+    }
 
+    public void addBusinessContext(final Subsegment segment, final String recordId, final Map<String, Object> businessContext) {
+        if (segment != null) {
+            for (final Map.Entry<String, Object> entry : businessContext.entrySet()) {
+                segment.putMetadata(CdcConstants.FIELD_BUSINESS, entry.getKey(), entry.getValue());
+            }
+
+            segment.putMetadata(CdcConstants.FIELD_BUSINESS, "entity_id", recordId);
+
+            LOGGER.debug("Added business context for record {}: {}", recordId, businessContext);
+        }
     }
 
     /**
      * Add error information to the current trace.
      *
+     * @param segment  The X-Ray segment to add error information to
      * @param recordId The record ID where the error occurred
      * @param error    The exception that occurred
      */
-    public void addErrorToTrace(String recordId, Exception error) {
+    public void addErrorToTrace(final Segment segment, final String recordId, final Exception error) {
+        if (segment != null) {
+            segment.setError(true);
 
-        Segment currentSegment = AWSXRay.getCurrentSegment();
-        if (currentSegment != null) {
-            currentSegment.setError(true);
+            segment.putMetadata("error", "record_id", recordId);
+            segment.putMetadata("error", "error_type", error.getClass().getSimpleName());
+            segment.putMetadata("error", "error_message", error.getMessage());
+            segment.putMetadata("error", "error_time", System.currentTimeMillis());
 
-            currentSegment.putMetadata("error", "record_id", recordId);
-            currentSegment.putMetadata("error", "error_type", error.getClass().getSimpleName());
-            currentSegment.putMetadata("error", "error_message", error.getMessage());
-            currentSegment.putMetadata("error", "error_time", System.currentTimeMillis());
-
-            StackTraceElement[] stackTrace = error.getStackTrace();
-            StringBuilder stackTraceStr = new StringBuilder();
+            final StackTraceElement[] stackTrace = error.getStackTrace();
+            final StringBuilder stackTraceStr = new StringBuilder();
             for (int i = 0; i < Math.min(10, stackTrace.length); i++) {
-                stackTraceStr.append(stackTrace[i].toString()).append("\n");
+                stackTraceStr.append(stackTrace[i].toString()).append((char) 10);
             }
-            currentSegment.putMetadata("error", "stack_trace", stackTraceStr.toString());
+            segment.putMetadata("error", "stack_trace", stackTraceStr.toString());
 
-            LOGGER.debug("Added error to trace for record {}: {}", recordId, error.getMessage());
+            LoggingUtils.debug(LOGGER, "Added error to trace for record {}: {}", recordId, error.getMessage());
         }
-
     }
 
     /**
      * Mark the current trace as failed with a custom message.
      *
+     * @param segment       The X-Ray segment to mark as failed
      * @param recordId      The record ID
      * @param failureReason The reason for the failure
      */
-    public void markTraceFailed(String recordId, String failureReason) {
-
-        Segment currentSegment = AWSXRay.getCurrentSegment();
-        if (currentSegment != null) {
-            currentSegment.setError(true);
-            currentSegment.putMetadata("failure", "record_id", recordId);
-            currentSegment.putMetadata("failure", "reason", failureReason);
-            currentSegment.putMetadata("failure", "timestamp", System.currentTimeMillis());
+    public void markTraceFailed(final Segment segment, final String recordId, final String failureReason) {
+        if (segment != null) {
+            segment.setError(true);
+            segment.putMetadata("failure", "record_id", recordId);
+            segment.putMetadata("failure", "reason", failureReason);
+            segment.putMetadata("failure", "timestamp", System.currentTimeMillis());
 
             LOGGER.debug("Marked trace as failed for record {}: {}", recordId, failureReason);
         }
-
     }
 }

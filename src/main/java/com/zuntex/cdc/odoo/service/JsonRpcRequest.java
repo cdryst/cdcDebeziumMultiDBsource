@@ -11,17 +11,17 @@ import java.util.List;
 public class JsonRpcRequest {
     @JsonProperty("jsonrpc")
     private final String jsonrpc = "2.0";
-    
+
     private final String method;
     private final Object params;
     private final String id;
-    
+
     public JsonRpcRequest(String method, Object params, String id) {
         this.method = method;
         this.params = params;
         this.id = id;
     }
-    
+
     // Single POJO for both authentication and execute params
     @Data
     @Builder

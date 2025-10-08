@@ -1,5 +1,6 @@
 package com.zuntex.cdc.odoo.model;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import lombok.Builder;
 
 /**
@@ -9,14 +10,18 @@ import lombok.Builder;
 @Builder
 public record SupplierInfo(
         Integer id,
+        @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer partner_id,
+        @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer company_id,
+        @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer product_tmpl_id,
         Double price,
         Double min_qty,
         String date_start,  // Changed from Date to String
         String date_end,    // Changed from Date to String
         Integer delay,      // Lead time in days
+        @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer currency_id
 ) {
     /**

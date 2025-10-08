@@ -4,7 +4,7 @@
 echo "Waiting for LocalStack to be ready..."
 sleep 30
 
-echo "LocalStack should be ready. Initializing S3 buckets for AWS services..."
+echo "LocalStack should be ready. Initializing S3 buckets for CloudWatch and Logs..."
 
 # Create S3 buckets for CloudWatch, Logs, and X-Ray with retry logic
 for i in {1..2}; do
@@ -22,14 +22,9 @@ for i in {1..2}; do
     echo "Logs bucket may already exist or service not ready"
   fi
   
-  if aws --endpoint-url=http://localhost:4566 s3 mb s3://xray 2>/dev/null; then
-    echo "X-Ray bucket created successfully"
-  else
-    echo "X-Ray bucket may already exist or service not ready"
-  fi
   
   # Check if at least one bucket creation succeeded
-  if aws --endpoint-url=http://localhost:4566 s3 ls 2>/dev/null | grep -q "cloudwatch\|logs\|xray"; then
+  if aws --endpoint-url=http://localhost:4566 s3 ls 2>/dev/null | grep -q "cloudwatch\|logs"; then
     echo "S3 service is working, bucket initialization completed!"
     break
   else

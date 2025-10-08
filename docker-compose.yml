@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # odoo:
   #   image: odoo:18.0
@@ -22,34 +20,82 @@ services:
   #     - ODOO_DB_PASSWORD=cdc_password
   #     - ODOO_ADMIN_PASSWORD=admin
   #   entrypoint: ["/bin/bash", "/usr/local/bin/odoo-setup.sh"]
-  # postgres:
-  #   image: postgres:16
-  #   container_name: cdc-postgres
-  #   restart: unless-stopped
-  #   environment:
-  #     POSTGRES_DB: ${POSTGRES_DB:-cdc_db}
-  #     POSTGRES_USER: ${POSTGRES_USER:-cdc_user}
-  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cdc_password}
-  #     POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
-  #   command: >
-  #     postgres
-  #     -c wal_level=logical
-  #     -c max_replication_slots=10
-  #     -c max_wal_senders=10
-  #     -c shared_preload_libraries=pg_stat_statements
-  #   ports:
-  #     - "${POSTGRES_PORT:-5432}:5432"
-  #   volumes:
-  #     - postgres_data:/var/lib/postgresql/data
-  #     - ./init-scripts/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
-  #     - ./init-scripts/localstack-init.sh:/docker-entrypoint-initdb.d/localstack-init.sh
-  #   networks:
-  #     - cdc-network
-  #   healthcheck:
-  #     test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cdc_user} -d ${POSTGRES_DB:-cdc_db}" ]
-  #     interval: 5s
-  #     timeout: 10s
-  #     retries: 5
+  postgres:
+    image: postgres:16
+    container_name: cdc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cdc_db}
+      POSTGRES_USER: ${POSTGRES_USER:-cdc_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cdc_password}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_replication_slots=10
+      -c max_wal_senders=10
+      -c shared_preload_libraries=pg_stat_statements
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts/postgres/01-init-postgres.sql:/docker-entrypoint-initdb.d/01-init-postgres.sql
+      - ./init-scripts/postgres/02-init-offset-storage.sql:/docker-entrypoint-initdb.d/02-init-offset-storage.sql
+    networks:
+      - cdc-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cdc_user} -d ${POSTGRES_DB:-cdc_db}" ]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+
+  # Azure SQL Edge for CDC (ARM64 native support)
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: cdc-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: 1
+      SA_PASSWORD: ${SQLSERVER_SA_PASSWORD:-YourStrong@Passw0rd}
+      MSSQL_PID: Developer
+      MSSQL_AGENT_ENABLED: 1
+    ports:
+      - "${SQLSERVER_PORT:-1433}:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - cdc-network
+    healthcheck:
+      test: [ "CMD-SHELL", "timeout 5 bash -c '</dev/tcp/localhost/1433' || exit 1" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # SQL Server initialization using mssql-tools
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql-tools:latest
+    platform: linux/amd64
+    container_name: cdc-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SA_PASSWORD: ${SQLSERVER_SA_PASSWORD:-YourStrong@Passw0rd}
+    volumes:
+      - ./init-scripts/mssql/01-init-sqlserver.sql:/opt/mssql_scripts/01-init-sqlserver.sql
+    networks:
+      - cdc-network
+    command: >
+      bash -c "
+        echo 'Waiting for SQL Server to be ready...' &&
+        sleep 10 &&
+        echo 'Running SQL initialization script...' &&
+        /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P '${SQLSERVER_SA_PASSWORD:-YourStrong@Passw0rd}' -d master -i /opt/mssql_scripts/01-init-sqlserver.sql &&
+        echo 'SQL Server initialization completed!'
+      "
+    restart: "no"
 
   # LocalStack for AWS services simulation (CloudWatch, X-Ray)
   localstack:
@@ -57,7 +103,7 @@ services:
     container_name: cdc-localstack
     restart: unless-stopped
     environment:
-      SERVICES: cloudwatch,logs,xray,s3
+      SERVICES: cloudwatch,logs,s3
       DEBUG: 1
       PERSISTENCE: 1
       EAGER_SERVICE_LOADING: 1
@@ -87,11 +133,12 @@ services:
       timeout: 5s
       retries: 5
 
-
 volumes:
   odoo-data:
     driver: local
   postgres_data:
+    driver: local
+  sqlserver_data:
     driver: local
   localstack_data:
     driver: local

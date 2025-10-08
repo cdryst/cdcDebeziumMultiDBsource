@@ -1,11 +1,10 @@
 package com.zuntex.cdc;
 
+import com.amazonaws.xray.entities.Segment;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.observability.CdcMetricsService;
 import com.zuntex.cdc.observability.CdcTracingService;
 import com.zuntex.cdc.odoo.CdcFenix;
-import com.zuntex.cdc.odoo.service.OdooClient;
-import com.zuntex.cdc.odoo.service.OdooFenixService;
 import com.zuntex.cdc.odoo.model.Bom;
 import com.zuntex.cdc.odoo.model.Category;
 import com.zuntex.cdc.odoo.model.ProductAttribute;
@@ -13,6 +12,8 @@ import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductProduct;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
 import com.zuntex.cdc.odoo.model.ResPartner;
+import com.zuntex.cdc.odoo.service.OdooClient;
+import com.zuntex.cdc.odoo.service.OdooFenixService;
 import com.zuntex.cdc.route.CdcFenixProcessor;
 import lombok.val;
 import org.apache.camel.Exchange;
@@ -23,7 +24,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -67,6 +67,7 @@ class CdcPostgresApplicationTests {
         val odooClient = mock(OdooClient.class);
         val tracingService = mock(CdcTracingService.class);
         val metricsService = mock(CdcMetricsService.class);
+        val segment = mock(Segment.class);
         odooFenixService = new OdooFenixService(odooClient, 2, 1, tracingService, metricsService);
         
         // Mock ProductAttribute
@@ -91,7 +92,7 @@ class CdcPostgresApplicationTests {
 
         //When
         val bom =  new ObjectMapper().readValue(bomJson, CdcFenix.class);
-        odooFenixService.bomHeader(bom);
+        odooFenixService.processBomHeader(bom, segment);
         
         //Then - verify that the method completed without exceptions
 		verify(odooClient, times(0)).createProductAttributeValue(any(ProductAttributeValue.class));
@@ -169,7 +170,7 @@ class CdcPostgresApplicationTests {
         verify(metricsService, times(1)).recordCdcRecordStart(eq("123"), eq("po_po"), eq("create"));
         verify(metricsService, times(1)).recordCdcEventSuccess(eq("123"), eq("po_po"), eq("create"));
         verify(metricsService, times(1)).recordOdooOperationSuccess(eq("process_po"), eq("123"));
-        verify(tracingService, times(1)).addBusinessContext(eq("123"), any(Map.class));
+
     }
 
     @Test

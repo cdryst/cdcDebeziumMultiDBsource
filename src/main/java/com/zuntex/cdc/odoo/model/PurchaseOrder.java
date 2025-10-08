@@ -1,5 +1,7 @@
 package com.zuntex.cdc.odoo.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import lombok.Builder;
 
 import java.util.Date;
@@ -12,19 +14,31 @@ import java.util.Date;
 public record PurchaseOrder(
         Integer id,
         String name,
-        Integer partner_id,
-        Integer company_id,
-        Integer currency_id,
-        Object order_line,
+        @JsonProperty("partner_id")
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer partnerId,
+        @JsonProperty("company_id")
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer companyId,
+        @JsonProperty("currency_id")
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer currencyId,
         String origin,
-        Date date_order,
-        Date date_planned,
-        Integer picking_type_id
+        @JsonProperty("date_order")
+        Date dateOrder,
+        @JsonProperty("date_planned")
+        Date datePlanned,
+        @JsonProperty("picking_type_id")
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer pickingTypeId,
+        @JsonProperty("x_cpo")
+        String xCpo,  // Custom field for CPO reference
+        String state  // Purchase order state (e.g., "rfq", "purchase")
 ) {
     /**
      * Default constructor for Jackson deserialization
      */
     public PurchaseOrder() {
-        this(null, null, null, null, null, null, null, null, null, null);
+        this(null, null, null, null, null, null, null, null, null, null, null);
     }
 }

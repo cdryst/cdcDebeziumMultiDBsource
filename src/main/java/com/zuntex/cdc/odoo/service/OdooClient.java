@@ -4,15 +4,19 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zuntex.cdc.odoo.model.Bom;
 import com.zuntex.cdc.odoo.model.Category;
+import com.zuntex.cdc.odoo.model.ManufacturingOrder;
 import com.zuntex.cdc.odoo.model.ProductAttribute;
 import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductProduct;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
+import com.zuntex.cdc.odoo.model.PurchaseOrder;
 import com.zuntex.cdc.odoo.model.ResCompany;
 import com.zuntex.cdc.odoo.model.ResPartner;
+import com.zuntex.cdc.odoo.model.RoutingOperation;
 import com.zuntex.cdc.odoo.model.SalesOrder;
 import com.zuntex.cdc.odoo.model.SupplierInfo;
 import com.zuntex.cdc.odoo.model.UnitOfMeasure;
+import com.zuntex.cdc.odoo.model.WorkCenter;
 import com.zuntex.cdc.utils.PojoConverter;
 import lombok.val;
 import org.springframework.util.CollectionUtils;
@@ -67,13 +71,32 @@ public class OdooClient {
     public static final String RES_PARTNER = "res.partner";
     public static final String PRODUCT_TEMPLATE_ATTRIBUTE_LINE = "product.template.attribute.line";
     public static final String PRODUCT_ATTRIBUTE_VALUE_ID = "product_attribute_value_id";
+    public static final String ACTION_CONFIRM = "action_confirm";
+    public static final String SALE_ORDER = "sale.order";
+    public static final String MRP_PRODUCTION = "mrp.production";
+    public static final String PRODUCT_ID = "product_id";
+    public static final String PRODUCT_QTY = "product_qty";
+    public static final String X_CPO = "x_cpo";
+    public static final String X_CORTE = "x_corte";
+    public static final String PURCHASE_ORDER = "purchase.order";
+    public static final String STATE = "state";
+    public static final String MRP_BOM = "mrp.bom";
+    public static final String BOM_LINE_IDS = "bom_line_ids";
+    public static final String PRODUCT_TEMPLATE_ATTRIBUTE_VALUE_IDS = "product_template_attribute_value_ids";
+    public static final String MRP_WORKCENTER = "mrp.workcenter";
+    public static final String MRP_WORKORDER = "mrp.workorder";
+    public static final String MRP_ROUTING_WORKCENTER = "mrp.routing.workcenter";
+    public static final String WORKCENTER_ID = "workcenter_id";
+    public static final String TIME_CYCLE = "time_cycle";
+    public static final String OPERATION_ID = "operation_id";
+    public static final String BOM_ID = "bom_id";
     private final String url;
     private final String db;
     private final String token;
     private final String username;
 
     private Integer uid; // User ID after authentication
-    private HttpClient httpClient;
+    private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
 
     public OdooClient(final String url, final String db,
@@ -95,15 +118,15 @@ public class OdooClient {
 
     private void connect() {
         try {
-            JsonRpcRequest.Params authParams = JsonRpcRequest.Params.builder()
+            val authParams = JsonRpcRequest.Params.builder()
                     .service("common")
                     .method("authenticate")
                     .args(Arrays.asList(db, username, token, Map.of()))
                     .build();
 
-            JsonRpcRequest request = new JsonRpcRequest("call", authParams, UUID.randomUUID().toString());
+            val request = new JsonRpcRequest("call", authParams, UUID.randomUUID().toString());
 
-            JsonRpcResponse response = sendRequest(request);
+            val response = sendRequest(request);
 
             if (response.getError() != null) {
                 throw new RuntimeException("Authentication failed: " + response.getError().getMessage());
@@ -111,7 +134,7 @@ public class OdooClient {
 
             this.uid = (Integer) response.getResult();
 
-        } catch (Exception e) {
+        } catch (JsonRpcException e) {
             throw new RuntimeException("Failed to connect to Odoo", e);
         }
     }
@@ -125,7 +148,7 @@ public class OdooClient {
      * @param targetClass The target class to convert the result to
      * @return The found entity or null if not found
      */
-    private <T> T searchSingleEntity(List<? extends List<?>> domain, List<String> fields, String model, Class<T> targetClass) {
+    private <T> T searchSingleEntity(final List<? extends List<?>> domain, final List<String> fields, final String model, final Class<T> targetClass) {
         val context = Map.of(FIELDS, fields, LIMIT, 1);
         val result = performSearch(new ArrayList<>(domain), context, model);
 
@@ -143,76 +166,70 @@ public class OdooClient {
      * @param model  The Odoo model name
      * @return The ID of the created entity
      */
-    private <T> Integer createEntity(T entity, String model) throws IllegalAccessException, JsonRpcException {
+    private <T> Integer createEntity(final T entity, final String model) throws JsonRpcException {
         Map<String, Object> entityData = PojoConverter.convertToMap(entity);
         return (Integer) execute(model, CREATE, Collections.singletonList(entityData));
     }
 
-    public Integer createBom(Bom bom) throws Exception {
-        return createEntity(bom, "mrp.bom");
+    public Integer createBom(final Bom bom) throws Exception {
+        return createEntity(bom, MRP_BOM);
     }
 
-    public Bom searchBomByProductIdAndCompanyId(Integer productId, Integer companyId) {
+    public Bom searchBomByProductIdAndCompanyId(final Integer productId, final Integer companyId) {
         val domain = new ArrayList<List<?>>();
-        val productFilter = Arrays.asList("product_id", EQUALS, productId);
+        val productFilter = Arrays.asList(PRODUCT_ID, EQUALS, productId);
         val companyFilter = Arrays.asList(COMPANY_ID, EQUALS, companyId);
         domain.add(productFilter);
         domain.add(companyFilter);
 
         val context = new HashMap<String, Object>();
-        context.put(FIELDS, Arrays.asList(ID, "product_id", PRODUCT_TMPL_ID, "product_qty", "bom_line_ids", COMPANY_ID));
+        context.put(FIELDS, Arrays.asList(ID, PRODUCT_ID, PRODUCT_TMPL_ID, PRODUCT_QTY, BOM_LINE_IDS, COMPANY_ID));
         context.put(LIMIT, 1);
 
-        val result = performSearch(domain, context, "mrp.bom");
+        val result = performSearch(domain, context, MRP_BOM);
 
         if (CollectionUtils.isEmpty(result)) {
             return null;
         }
 
-        // Handle Odoo's array format for relational fields
-        Map<String, Object> bomData = (Map<String, Object>) result.getFirst();
-        Map<String, Object> processedBomData = new ConcurrentHashMap<>(bomData);
-
-        // Extract IDs from array format [id, "name"] for relational fields
-        extractIdFromOdooArray(processedBomData, bomData, PRODUCT_TMPL_ID);
-        extractIdFromOdooArray(processedBomData, bomData, "product_id");
-        extractIdFromOdooArray(processedBomData, bomData, COMPANY_ID);
-
-        return objectMapper.convertValue(processedBomData, Bom.class);
+        // The OdooIdDeserializer will handle array format automatically
+        return objectMapper.convertValue(result.getFirst(), Bom.class);
     }
 
-    /**
-     * Helper method to extract ID from Odoo's array format [id, "name"] for relational fields.
-     *
-     * @param processedData The processed data map to update
-     * @param originalData  The original data from Odoo
-     * @param fieldName     The field name to process
-     */
-    private void extractIdFromOdooArray(Map<String, Object> processedData, Map<String, Object> originalData, String fieldName) {
-        Object fieldValue = originalData.get(fieldName);
-        if (fieldValue instanceof Object[] fieldArray) {
-            if (fieldArray.length > 0) {
-                processedData.put(fieldName, fieldArray[0]);
-            }
-        } else if (fieldValue instanceof List<?> fieldList) {
-            if (!fieldList.isEmpty()) {
-                processedData.put(fieldName, fieldList.getFirst());
-            }
+    public Bom searchBomById(final Integer productId) {
+        val domain = new ArrayList<List<?>>();
+        val productFilter = Arrays.asList(ID, EQUALS, productId);
+        domain.add(productFilter);
+
+        val context = new HashMap<String, Object>();
+        context.put(FIELDS, Arrays.asList(ID, PRODUCT_ID, PRODUCT_TMPL_ID, PRODUCT_QTY, BOM_LINE_IDS, COMPANY_ID));
+        context.put(LIMIT, 1);
+
+        val result = performSearch(domain, context, MRP_BOM);
+
+        if (CollectionUtils.isEmpty(result)) {
+            return null;
         }
+
+        // The OdooIdDeserializer will handle array format automatically
+        return objectMapper.convertValue(result.getFirst(), Bom.class);
     }
 
-    public void updateBomLines(Integer bomId, List<List<Object>> newBomLineCommands) throws JsonRpcException {
-        Map<String, Object> updateData = new ConcurrentHashMap<>();
-        updateData.put("bom_line_ids", newBomLineCommands);
 
-        execute("mrp.bom", WRITE, Arrays.asList(Collections.singletonList(bomId), updateData));
+    public void updateBomLines(final Integer bomId, final List<List<Object>> newBomLineCommands) throws JsonRpcException {
+        val updateData = Map.of(BOM_LINE_IDS, newBomLineCommands);
+        execute(MRP_BOM, WRITE, Arrays.asList(Collections.singletonList(bomId), updateData));
     }
 
-    public Integer createCategory(Category category) throws Exception {
+    public void updateBomLine(final Integer bomLineId, final Map<String, Object> updateData) throws JsonRpcException {
+        execute("mrp.bom.line", WRITE, Arrays.asList(Collections.singletonList(bomLineId), updateData));
+    }
+
+    public Integer createCategory(final Category category) throws Exception {
         return createEntity(category, PRODUCT_CATEGORY);
     }
 
-    public ProductAttributeValue searchProductAttributeValueByNameAndAttributeId(String name, Integer attributeId) {
+    public ProductAttributeValue searchProductAttributeValueByNameAndAttributeId(final String name, final Integer attributeId) {
         val domain = Arrays.asList(
                 Arrays.asList(NAME, EQUALS, name),
                 Arrays.asList(ATTRIBUTE_ID, EQUALS, attributeId)
@@ -220,15 +237,15 @@ public class OdooClient {
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), PRODUCT_ATTRIBUTE_VALUE, ProductAttributeValue.class);
     }
 
-    public ProductAttribute searchProductAttributeByName(String name) {
+    public ProductAttribute searchProductAttributeByName(final String name) {
         val domain = Collections.singletonList(Arrays.asList(NAME, EQUALS, name));
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), PRODUCT_ATTRIBUTE, ProductAttribute.class);
     }
 
-    public Category searchCategoryByNameAndCompanyId(String name, Integer companyId) {
+    public Category searchCategoryByNameAndCompanyId(final String name, final Integer companyId) {
         val domain = List.of(
                 Arrays.asList(NAME, ILIKE, name)
-                // Remove company_id filter since product.category doesn't have this field
+                // Remove companyId filter since product.category doesn't have this field
         );
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), PRODUCT_CATEGORY, Category.class);
     }
@@ -316,7 +333,7 @@ public class OdooClient {
         }
     }
 
-    public Integer createProductAttributeValue(ProductAttributeValue attributeValue) throws IllegalAccessException, JsonRpcException {
+    public Integer createProductAttributeValue(ProductAttributeValue attributeValue) throws JsonRpcException {
         return createEntity(attributeValue, PRODUCT_ATTRIBUTE_VALUE);
     }
 
@@ -337,7 +354,7 @@ public class OdooClient {
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), RES_PARTNER, ResPartner.class);
     }
 
-    public Integer createResPartner(ResPartner partner) throws IllegalAccessException, JsonRpcException {
+    public Integer createResPartner(ResPartner partner) throws JsonRpcException {
         return createEntity(partner, RES_PARTNER);
     }
 
@@ -348,7 +365,7 @@ public class OdooClient {
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), "uom.uom", UnitOfMeasure.class);
     }
 
-    public Integer createProductTemplate(ProductTemplate product) throws IllegalAccessException, JsonRpcException {
+    public Integer createProductTemplate(ProductTemplate product) throws JsonRpcException {
         return createEntity(product, PRODUCT_TEMPLATE);
     }
 
@@ -370,7 +387,9 @@ public class OdooClient {
             Object attributeIdObj = line.get(ATTRIBUTE_ID);
             Integer attributeId = getAttributeId(attributeIdObj);
 
-            if (attributeId == null) continue;
+            if (attributeId == null) {
+                continue;
+            }
 
             Object valueIdsObj = line.get(VALUE_IDS);
             List<Integer> valueIds;
@@ -497,11 +516,11 @@ public class OdooClient {
 
         // Add a condition for each template attribute value ID to create AND logic
         for (Integer templateAttributeValueId : templateAttributeValueIds) {
-            domain.add(Arrays.asList("product_template_attribute_value_ids", IN, Collections.singletonList(templateAttributeValueId)));
+            domain.add(Arrays.asList(PRODUCT_TEMPLATE_ATTRIBUTE_VALUE_IDS, IN, Collections.singletonList(templateAttributeValueId)));
         }
 
         Map<String, Object> context = new ConcurrentHashMap<>();
-        List<String> fields = new ArrayList<>(Arrays.asList(ID, NAME, DEFAULT_CODE, "product_template_attribute_value_ids"));
+        List<String> fields = new ArrayList<>(Arrays.asList(ID, NAME, DEFAULT_CODE, PRODUCT_TEMPLATE_ATTRIBUTE_VALUE_IDS));
         if (companyId != null) {
             fields.add(COMPANY_ID);
         }
@@ -516,12 +535,12 @@ public class OdooClient {
         return objectMapper.convertValue(results.getFirst(), ProductProduct.class);
     }
 
-    public Integer createSalesOrder(SalesOrder salesOrder) throws Exception {
-        return createEntity(salesOrder, "sale.order");
+    public Integer createSalesOrder(SalesOrder salesOrder) throws JsonRpcException {
+        return createEntity(salesOrder, SALE_ORDER);
     }
 
-    public void confirmSalesOrder(Integer salesOrderId) throws Exception {
-        execute("sale.order", "action_confirm", List.of(List.of(salesOrderId)));
+    public void confirmSalesOrder(Integer salesOrderId) throws JsonRpcException {
+        execute(SALE_ORDER, ACTION_CONFIRM, List.of(List.of(salesOrderId)));
     }
 
     public Integer searchRouteByName(String routeName) {
@@ -535,7 +554,7 @@ public class OdooClient {
         return searchSingleEntity(domain, Arrays.asList(ID, NAME), RES_PARTNER, ResPartner.class);
     }
 
-    public Integer createCustomer(ResPartner customer) throws IllegalAccessException, JsonRpcException {
+    public Integer createCustomer(ResPartner customer) throws JsonRpcException {
         return createEntity(customer, RES_PARTNER);
     }
 
@@ -549,5 +568,93 @@ public class OdooClient {
         );
 
         return searchSingleEntity(domain, Arrays.asList(ID, NAME, "partner_id"), "res.company", ResCompany.class);
+    }
+
+    public List<ManufacturingOrder> searchManufacturingOrdersByXcpo(String xCpo) {
+        val domain = List.of(
+                Arrays.asList(X_CPO, EQUALS, xCpo)
+        );
+        val fields = Arrays.asList(ID, NAME, PRODUCT_ID, PRODUCT_TMPL_ID, PRODUCT_QTY,
+                COMPANY_ID, "state", X_CPO, X_CORTE);
+
+        val results = performSearch(new ArrayList<>(domain), Map.of(FIELDS, fields), MRP_PRODUCTION);
+
+        if (CollectionUtils.isEmpty(results)) {
+            return Collections.emptyList();
+        }
+
+        return results.stream()
+                .map(result -> objectMapper.convertValue(result, ManufacturingOrder.class))
+                .collect(Collectors.toList());
+    }
+
+
+    public List<PurchaseOrder> searchPurchaseOrdersByXcpoAndState(String xCpo, String state) {
+        val domain = List.of(
+                Arrays.asList(X_CPO, EQUALS, xCpo),
+                Arrays.asList(STATE, EQUALS, state)
+        );
+        val fields = Arrays.asList(ID, NAME, "partner_id", "company_id", "currency_id",
+                "order_line", "origin", "x_cpo", STATE);
+
+        val results = performSearch(new ArrayList<>(domain), Map.of(FIELDS, fields), PURCHASE_ORDER);
+
+        if (CollectionUtils.isEmpty(results)) {
+            return Collections.emptyList();
+        }
+
+        return results.stream()
+                .map(result -> objectMapper.convertValue(result, PurchaseOrder.class))
+                .collect(Collectors.toList());
+    }
+
+    public void confirmPurchaseOrder(Integer purchaseOrderId) throws JsonRpcException {
+        execute(PURCHASE_ORDER, "button_confirm", List.of(List.of(purchaseOrderId)));
+    }
+
+    public void updateAndConfirmManufacturingOrder(Integer moId, String xCorte, Double productQty) throws JsonRpcException {
+        val updateData = Map.of(
+                X_CORTE, xCorte
+                //, PRODUCT_QTY, productQty
+        );
+
+        execute(MRP_PRODUCTION, WRITE, List.of(List.of(moId), updateData));
+
+        // Confirm the MO (change state from 'draft' to 'confirmed')
+        execute(MRP_PRODUCTION, ACTION_CONFIRM, List.of(List.of(moId)));
+    }
+
+    // Work Center methods
+    public WorkCenter searchWorkCenterByNameAndCompanyId(String name, Integer companyId) {
+        val domain = Arrays.asList(
+                Arrays.asList(NAME, EQUALS, name),
+                Arrays.asList(COMPANY_ID, EQUALS, companyId)
+        );
+        return searchSingleEntity(domain, Arrays.asList(ID, NAME, COMPANY_ID), MRP_WORKCENTER, WorkCenter.class);
+    }
+
+    public Integer createWorkCenter(WorkCenter workCenter) throws JsonRpcException {
+        return createEntity(workCenter, MRP_WORKCENTER);
+    }
+
+    // Operation methods - using mrp.routing.workcenter for routing operations
+    public RoutingOperation searchOperationByNameAndCompanyId(String name, Integer companyId) {
+        val domain = Arrays.asList(
+                Arrays.asList(NAME, EQUALS, name),
+                Arrays.asList(COMPANY_ID, EQUALS, companyId)
+        );
+        return searchSingleEntity(domain, Arrays.asList(ID, NAME, WORKCENTER_ID, COMPANY_ID, TIME_CYCLE, BOM_ID), MRP_ROUTING_WORKCENTER, RoutingOperation.class);
+    }
+
+    public RoutingOperation searchOperationByNameAndBomId(String name, Integer bomId) {
+        val domain = Arrays.asList(
+                Arrays.asList(NAME, EQUALS, name),
+                Arrays.asList(BOM_ID, EQUALS, bomId)
+        );
+        return searchSingleEntity(domain, Arrays.asList(ID, NAME, WORKCENTER_ID, COMPANY_ID, TIME_CYCLE, BOM_ID), MRP_ROUTING_WORKCENTER, RoutingOperation.class);
+    }
+
+    public Integer createOperation(RoutingOperation operation) throws JsonRpcException {
+        return createEntity(operation, MRP_ROUTING_WORKCENTER);
     }
 }

@@ -1,5 +1,6 @@
 package com.zuntex.cdc.odoo.model;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import lombok.Builder;
 
 /**
@@ -10,8 +11,9 @@ import lombok.Builder;
 public record Category(
         Integer id,
         String name,
+        @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer parent_id // HILOS
-        // company_id field removed as it doesn't exist in this Odoo instance
+        // companyId field removed as it doesn't exist in this Odoo instance
 ) {
     /**
      * Default constructor for Jackson deserialization
