@@ -3,6 +3,7 @@ name: Deploy Spring Boot to ECS
 on:
   push:
     branches: [ main, develop ]
+  workflow_dispatch:
 
 env:
   AWS_REGION: us-east-2
