@@ -6,6 +6,7 @@ import org.apache.camel.builder.RouteBuilder;
 public class MssqlDebeziumRoute extends RouteBuilder {
 
     private final String host;
+    private final String instance;
     private final String username;
     private final String password;
     private final String database;
@@ -20,7 +21,7 @@ public class MssqlDebeziumRoute extends RouteBuilder {
     private final CdcSistemasIntegradosProcessor cdcSistemasIntegradosProcessor;
 
     public MssqlDebeziumRoute(
-            final String host, final String username,
+            final String host, final String instance, final String username,
             final String password, final String database, final String topicPrefix,
             final String databasePort, final String tableIncludeList,
             final String offsetStorageHost, final int offsetStoragePort,
@@ -28,6 +29,7 @@ public class MssqlDebeziumRoute extends RouteBuilder {
             final CdcSistemasIntegradosProcessor cdcSistemasIntegradosProcessor) {
 
         this.host = host;
+        this.instance = instance;
         this.username = username;
         this.password = password;
         this.database = database;
@@ -48,8 +50,8 @@ public class MssqlDebeziumRoute extends RouteBuilder {
         val offsetJdbcUrl = String.format("jdbc:postgresql://%s:%d/%s", offsetStorageHost, offsetStoragePort, offsetStorageDatabase);
 
         val routeConfig = String.format("""                      
-                        debezium-sqlserver:dbz-sqlserver?databaseHostname=%s&databaseUser=%s&databasePassword=%s&databaseNames=%s&topicPrefix=%s&databasePort=%s&tableIncludeList=%s&snapshotMode=schema_only&offsetStorage=io.debezium.storage.jdbc.offset.JdbcOffsetBackingStore&additionalProperties.offset.storage.jdbc.connection.url=%s&additionalProperties.offset.storage.jdbc.connection.user=%s&additionalProperties.offset.storage.jdbc.connection.password=%s&additionalProperties.offset.storage.jdbc.table.name=debezium_mssql_offsets&additionalProperties.offset.storage=io.debezium.storage.jdbc.offset.JdbcOffsetBackingStore&additionalProperties.database.encrypt=false&additionalProperties.database.disableClr=true&additionalProperties.database.trustServerCertificate=true&schemaHistoryInternal=io.debezium.storage.file.history.FileSchemaHistory&additionalProperties.schema.history.internal.file.filename=/tmp/debezium-mssql-schema-history.dat&includeSchemaChanges=false&tombstonesOnDelete=false""",
-                host, username, password, database, topicPrefix, databasePort, tableIncludeList,
+                        debezium-sqlserver:dbz-sqlserver?databaseHostname=%s&databaseInstance=%s&databaseUser=%s&databasePassword=%s&databaseNames=%s&topicPrefix=%s&databasePort=%s&tableIncludeList=%s&snapshotMode=schema_only&offsetStorage=io.debezium.storage.jdbc.offset.JdbcOffsetBackingStore&additionalProperties.offset.storage.jdbc.connection.url=%s&additionalProperties.offset.storage.jdbc.connection.user=%s&additionalProperties.offset.storage.jdbc.connection.password=%s&additionalProperties.offset.storage.jdbc.table.name=debezium_mssql_offsets&additionalProperties.offset.storage=io.debezium.storage.jdbc.offset.JdbcOffsetBackingStore&additionalProperties.database.encrypt=false&additionalProperties.database.disableClr=true&additionalProperties.database.trustServerCertificate=true&schemaHistoryInternal=io.debezium.storage.file.history.FileSchemaHistory&additionalProperties.schema.history.internal.file.filename=/tmp/debezium-mssql-schema-history.dat&includeSchemaChanges=false&tombstonesOnDelete=false""",
+                host, instance, username, password, database, topicPrefix, databasePort, tableIncludeList,
                 offsetJdbcUrl, offsetStorageUser, offsetStoragePassword);
 
         from(routeConfig)

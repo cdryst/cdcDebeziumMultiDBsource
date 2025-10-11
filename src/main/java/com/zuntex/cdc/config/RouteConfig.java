@@ -66,6 +66,9 @@ public class RouteConfig {
     @Value("${debezium.mssql.host}")
     private String mssqlHost;
 
+    @Value("${debezium.mssql.instance}")
+    private String mssqlInstance;
+
     @Value("${debezium.mssql.username}")
     private String mssqlUsername;
 
@@ -112,7 +115,7 @@ public class RouteConfig {
 
     @Bean
     public MssqlDebeziumRoute mssqlDebeziumRoute(final CdcSistemasIntegradosProcessor cdcSistemasIntegradosProcessor) {
-        return new MssqlDebeziumRoute(mssqlHost, mssqlUsername, mssqlPassword, mssqlDb, mssqlTopicPrefix, mssqlDatabasePort, mssqlTableIncludeList, offsetStorageHost, offsetStoragePort, offsetStorageDatabase, offsetStorageUser, offsetStoragePassword, cdcSistemasIntegradosProcessor);
+        return new MssqlDebeziumRoute(mssqlHost, mssqlInstance, mssqlUsername, mssqlPassword, mssqlDb, mssqlTopicPrefix, mssqlDatabasePort, mssqlTableIncludeList, offsetStorageHost, offsetStoragePort, offsetStorageDatabase, offsetStorageUser, offsetStoragePassword, cdcSistemasIntegradosProcessor);
     }
 
     @Bean

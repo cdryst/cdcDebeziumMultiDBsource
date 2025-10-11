@@ -91,6 +91,7 @@ jobs:
             OFFSET_DB_PORT=${{ secrets.OFFSET_DB_PORT }}
             OFFSET_DB_NAME=${{ secrets.OFFSET_DB_NAME }}
             MSSQL_HOST=${{ secrets.MSSQL_HOST }}
+            MSSQL_INSTANCE=${{ secrets.MSSQL_INSTANCE }}
             MSSQL_DATABASE_PORT=${{ secrets.MSSQL_DATABASE_PORT }}
             MSSQL_DB=${{ vars.MSSQL_DB }}
             MSSQL_USERNAME=${{ secrets.MSSQL_USERNAME }}
