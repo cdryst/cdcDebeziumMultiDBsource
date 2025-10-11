@@ -69,21 +69,21 @@ jobs:
           image: ${{ steps.build-image.outputs.image }}
           environment-variables: |
             POSTGRES_HOST=${{ secrets.POSTGRES_HOST }}
-            POSTGRES_DATABASE_PORT=${{ env.POSTGRES_DATABASE_PORT }}
-            POSTGRES_DB=${{ env.POSTGRES_DB }}
+            POSTGRES_DATABASE_PORT=${{ vars.POSTGRES_DATABASE_PORT }}
+            POSTGRES_DB=${{ vars.POSTGRES_DB }}
             POSTGRES_USERNAME=${{ secrets.POSTGRES_USERNAME }}
             POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-            POSTGRES_TOPIC_PREFIX=${{ env.POSTGRES_TOPIC_PREFIX }}
-            POSTGRES_SCHEMA_INCLUDE_LIST=${{ env.POSTGRES_SCHEMA_INCLUDE_LIST }}
-            POSTGRES_TABLE_INCLUDE_LIST=${{ env.POSTGRES_TABLE_INCLUDE_LIST }}
-            ODOO_COMPANY_MANUFACTURA=${{ env.ODOO_COMPANY_MANUFACTURA }}
+            POSTGRES_TOPIC_PREFIX=${{ vars.POSTGRES_TOPIC_PREFIX }}
+            POSTGRES_SCHEMA_INCLUDE_LIST=${{ vars.POSTGRES_SCHEMA_INCLUDE_LIST }}
+            POSTGRES_TABLE_INCLUDE_LIST=${{ vars.POSTGRES_TABLE_INCLUDE_LIST }}
+            ODOO_COMPANY_MANUFACTURA=${{ vars.ODOO_COMPANY_MANUFACTURA }}
             ODOO_TOKEN=${{ secrets.ODOO_TOKEN }}
-            ODOO_COMPANY_COMERCIAL=${{ env.ODOO_COMPANY_COMERCIAL }}
+            ODOO_COMPANY_COMERCIAL=${{ vars.ODOO_COMPANY_COMERCIAL }}
             ODOO_USERNAME=${{ secrets.ODOO_USERNAME }}
             ODOO_PASSWORD=${{ secrets.ODOO_PASSWORD }}
-            ODOO_DB=${{ env.ODOO_DB }}
-            ODOO_URL=${{ env.ODOO_URL }}
-            ODOO_UID=${{ env.ODOO_UID }}
+            ODOO_DB=${{ vars.ODOO_DB }}
+            ODOO_URL=${{ vars.ODOO_URL }}
+            ODOO_UID=${{ vars.ODOO_UID }}
             OFFSET_DB_HOST=${{ secrets.OFFSET_DB_HOST }}
             OFFSET_DB_USER=${{ secrets.OFFSET_DB_USER }}
             OFFSET_DB_PASSWORD=${{ secrets.OFFSET_DB_PASSWORD }}
@@ -91,11 +91,11 @@ jobs:
             OFFSET_DB_NAME=${{ secrets.OFFSET_DB_NAME }}
             MSSQL_HOST=${{ secrets.MSSQL_HOST }}
             MSSQL_DATABASE_PORT=${{ secrets.MSSQL_DATABASE_PORT }}
-            MSSQL_DB=${{ env.MSSQL_DB }}
+            MSSQL_DB=${{ vars.MSSQL_DB }}
             MSSQL_USERNAME=${{ secrets.MSSQL_USERNAME }}
             MSSQL_PASSWORD=${{ secrets.MSSQL_PASSWORD }}
-            MSSQL_TOPIC_PREFIX=${{ env.MSSQL_TOPIC_PREFIX }}
-            MSSQL_TABLE_INCLUDE_LIST=${{ env.MSSQL_TABLE_INCLUDE_LIST }}
+            MSSQL_TOPIC_PREFIX=${{ vars.MSSQL_TOPIC_PREFIX }}
+            MSSQL_TABLE_INCLUDE_LIST=${{ vars.MSSQL_TABLE_INCLUDE_LIST }}
 
       - name: Deploy Amazon ECS task definition
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
