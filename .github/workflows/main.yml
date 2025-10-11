@@ -68,22 +68,22 @@ jobs:
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ steps.build-image.outputs.image }}
           environment-variables: |
-            DB_PORT=${{ secrets.DB_PORT }}
-            SCHEMA_INCLUDE_LIST=${{ env.SCHEMA_INCLUDE_LIST }}
-            DB_NAME=${{ env.DB_NAME }}
-            TABLE_INCLUDE_LIST=${{ env.TABLE_INCLUDE_LIST }}
-            DB_HOST=${{ secrets.DB_HOST }}
+            POSTGRES_HOST=${{ secrets.POSTGRES_HOST }}
+            POSTGRES_DATABASE_PORT=${{ env.POSTGRES_DATABASE_PORT }}
+            POSTGRES_DB=${{ env.POSTGRES_DB }}
+            POSTGRES_USERNAME=${{ secrets.POSTGRES_USERNAME }}
+            POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+            POSTGRES_TOPIC_PREFIX=${{ env.POSTGRES_TOPIC_PREFIX }}
+            POSTGRES_SCHEMA_INCLUDE_LIST=${{ env.POSTGRES_SCHEMA_INCLUDE_LIST }}
+            POSTGRES_TABLE_INCLUDE_LIST=${{ env.POSTGRES_TABLE_INCLUDE_LIST }}
             ODOO_COMPANY_MANUFACTURA=${{ env.ODOO_COMPANY_MANUFACTURA }}
             ODOO_TOKEN=${{ secrets.ODOO_TOKEN }}
             ODOO_COMPANY_COMERCIAL=${{ env.ODOO_COMPANY_COMERCIAL }}
             ODOO_USERNAME=${{ secrets.ODOO_USERNAME }}
-            DB_USERNAME=${{ secrets.DB_USERNAME }}
             ODOO_PASSWORD=${{ secrets.ODOO_PASSWORD }}
-            TOPIC_PREFIX=${{ env.TOPIC_PREFIX }}
             ODOO_DB=${{ env.ODOO_DB }}
             ODOO_URL=${{ env.ODOO_URL }}
             ODOO_UID=${{ env.ODOO_UID }}
-            DB_PASSWORD=${{ secrets.DB_PASSWORD }}
             OFFSET_DB_HOST=${{ secrets.OFFSET_DB_HOST }}
             OFFSET_DB_USER=${{ secrets.OFFSET_DB_USER }}
             OFFSET_DB_PASSWORD=${{ secrets.OFFSET_DB_PASSWORD }}
