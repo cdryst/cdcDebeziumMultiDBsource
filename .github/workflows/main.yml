@@ -69,6 +69,7 @@ jobs:
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ steps.build-image.outputs.image }}
           environment-variables: |
+            LOG_LEVEL_CDC=${{ vars.LOG_LEVEL_CDC }}
             POSTGRES_HOST=${{ secrets.POSTGRES_HOST }}
             POSTGRES_DATABASE_PORT=${{ vars.POSTGRES_DATABASE_PORT }}
             POSTGRES_DB=${{ vars.POSTGRES_DB }}
