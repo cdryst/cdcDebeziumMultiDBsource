@@ -47,15 +47,15 @@ public class OdooFenixService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OdooFenixService.class);
 
-    public static final String SIZE = "talla";
+    public static final String SIZE = "size";
     public static final String COLOR = "color";
     public static final String CONSU = "consu";
-    public static final String MANUFACTURE_ROUTE = "Manufacture";
+    //public static final String MANUFACTURE_ROUTE = "Manufacture";
     public static final String MTO_ROUTE = "Replenish on Order (MTO)";
-    public static final String ZUNTEX_TO_TRANSIT = "Zuntex → Transit (to Texfor)";
-    public static final String TRANSIT_TO_TEXFOR = "Transit → Texfor (receive)";
-    public static final String BUY_TEXFOR = "Buy Texfor";
-    public static final String BUY_ZUNTEX = "Buy Zuntex";
+    //public static final String ZUNTEX_TO_TRANSIT = "Zuntex → Transit (to Texfor)";
+    //public static final String TRANSIT_TO_TEXFOR = "Transit → Texfor (receive)";
+    //public static final String BUY_TEXFOR = "Buy Texfor";
+    //public static final String BUY_ZUNTEX = "Buy Zuntex";
 
 
     private final Integer factoryId;
@@ -119,7 +119,7 @@ public class OdooFenixService {
 
     public Integer newMaterialHilo(final String name, final Integer uomId,
                                    final Integer idCategoria, final String defaultCode, final Integer factoryId,
-                                   final Integer vendorId, final Integer buyRoute, final Double weight)
+                                   final Integer vendorId, final Integer mtoRoute, final Double weight)
             throws JsonRpcException, IllegalAccessException {
 
         val product = ProductTemplate.builder()
@@ -129,7 +129,7 @@ public class OdooFenixService {
                 .categ_id(idCategoria)
                 .default_code(defaultCode)
                 .company_id(factoryId)
-                .route_ids(List.of(buyRoute))
+                .route_ids(List.of(mtoRoute))
                 .is_storable(true)
                 .weight(weight)
                 .build();
@@ -484,15 +484,15 @@ public class OdooFenixService {
                 subsegment.putMetadata(SERVICE_BUSINESS, "template_name", styleName);
 
                 // Get route IDs with for multicompany processing
-                Integer manufactureRouteId = odooClient.searchRouteByName(MANUFACTURE_ROUTE);
+                //Integer manufactureRouteId = odooClient.searchRouteByName(MANUFACTURE_ROUTE);
                 Integer mtoRouteId = odooClient.searchRouteByName(MTO_ROUTE);
-                Integer zuntexToTransitRouteId = odooClient.searchRouteByName(ZUNTEX_TO_TRANSIT);
-                Integer transitToTexforRouteId = odooClient.searchRouteByName(TRANSIT_TO_TEXFOR);
-                Integer buyZuntexRouteId = odooClient.searchRouteByName(BUY_ZUNTEX);
+                //Integer zuntexToTransitRouteId = odooClient.searchRouteByName(ZUNTEX_TO_TRANSIT);
+                //Integer transitToTexforRouteId = odooClient.searchRouteByName(TRANSIT_TO_TEXFOR);
+                //Integer buyZuntexRouteId = odooClient.searchRouteByName(BUY_ZUNTEX);
 
-                if (manufactureRouteId == null) {
-                    LOGGER.warn("Manufacture route not found in Odoo. Product may not have proper replenishment rules.");
-                }
+                // if (manufactureRouteId == null) {
+                //     LOGGER.warn("Manufacture route not found in Odoo. Product may not have proper replenishment rules.");
+                // }
                 if (mtoRouteId == null) {
                     LOGGER.warn("MTO route not found in Odoo. Product may not have proper replenishment rules.");
                 }
@@ -505,12 +505,13 @@ public class OdooFenixService {
                         .uom_id(1)  // Unidad de medida: Unidad
                         .is_storable(true)
                         // Remove seller_ids - we'll create supplier info separately
-                        .route_ids(
-                                zuntexToTransitRouteId != null && mtoRouteId != null &&
-                                        transitToTexforRouteId != null && manufactureRouteId != null &&
-                                        buyZuntexRouteId != null ?
-                                        List.of(zuntexToTransitRouteId, mtoRouteId, transitToTexforRouteId, manufactureRouteId, buyZuntexRouteId)
-                                        : null)
+                        // .route_ids(
+                        //         zuntexToTransitRouteId != null && mtoRouteId != null &&
+                        //                 transitToTexforRouteId != null && manufactureRouteId != null &&
+                        //                 buyZuntexRouteId != null ?
+                        //                 List.of(zuntexToTransitRouteId, mtoRouteId, transitToTexforRouteId, manufactureRouteId, buyZuntexRouteId)
+                        //                 : null)
+                        .route_ids(List.of(mtoRouteId))
                         .attribute_line_ids(attributeLines)
                         .build();
 
@@ -538,7 +539,7 @@ public class OdooFenixService {
                         "supplier_info_created", true,
                         "supplier_info_id", supplierInfoId,
                         "factory_seller_id", this.factoryId,
-                        "manufacture_route_id", MANUFACTURE_ROUTE
+                        "mto_route_id", mtoRouteId
                 ));
             }
         } else {
@@ -630,10 +631,11 @@ public class OdooFenixService {
 
                         Integer uomId = this.searchUnitOfMeasure(line.getMeasure());
 
-                        Integer buyTexforRouteId = odooClient.searchRouteByName(BUY_TEXFOR);
+                        //Integer buyTexforRouteId = odooClient.searchRouteByName(BUY_TEXFOR);
+                        Integer mtoRouteId = odooClient.searchRouteByName(MTO_ROUTE);
 
                         idMaterialOdoo = this.newMaterialHilo(
-                                line.getName(), uomId, idCategoriaHilo, line.getDefaultCode(), this.factoryId, vendorId, buyTexforRouteId, line.getWeight());
+                                line.getName(), uomId, idCategoriaHilo, line.getDefaultCode(), this.factoryId, vendorId, mtoRouteId, line.getWeight());
                     }
                 }
 
@@ -821,8 +823,8 @@ public class OdooFenixService {
 
                 // Wait for intercompany processes to complete
                 try {
-                    Thread.sleep(5000); // Wait 5 seconds
-                    info(LOGGER, "Waited 5 seconds for intercompany processes to complete");
+                    Thread.sleep(3000); // Wait 3 seconds
+                    info(LOGGER, "Waited 3 seconds for intercompany processes to complete");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     warn(LOGGER, "Interrupted while waiting for intercompany processes");
@@ -836,6 +838,15 @@ public class OdooFenixService {
 
                     for (PurchaseOrder purchaseOrder : purchaseOrders) {
                         try {
+                            // Wait for purchase order to be created
+                            try {
+                                Thread.sleep(5000); // Wait 5 seconds
+                                info(LOGGER, "Waited 5 seconds for purchase order to be created");
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                warn(LOGGER, "Interrupted while waiting for purchase order to be created");
+                            }
+
                             confirmPurchaseOrder(purchaseOrder.id());
                             info(LOGGER, "Confirmed purchase order {} with x_cpo={}", purchaseOrder.id(), poHeader.cpo);
 

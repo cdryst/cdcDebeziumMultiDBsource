@@ -11,7 +11,10 @@ import com.zuntex.cdc.odoo.model.ProductAttribute;
 import com.zuntex.cdc.odoo.model.ProductAttributeValue;
 import com.zuntex.cdc.odoo.model.ProductProduct;
 import com.zuntex.cdc.odoo.model.ProductTemplate;
+import com.zuntex.cdc.odoo.model.ResCompany;
 import com.zuntex.cdc.odoo.model.ResPartner;
+import com.zuntex.cdc.odoo.model.RoutingOperation;
+import com.zuntex.cdc.odoo.model.WorkCenter;
 import com.zuntex.cdc.odoo.service.OdooClient;
 import com.zuntex.cdc.odoo.service.OdooFenixService;
 import com.zuntex.cdc.route.CdcFenixProcessor;
@@ -87,7 +90,51 @@ class CdcPostgresApplicationTests {
         when(odooClient.findProductVariant(anyInt(), anyList(), any())).thenReturn(mockProduct);
         when(odooClient.searchProductByDefaultCodeAndCompanyId(anyString(), any())).thenReturn(mockProduct);
 
-        // Mock Bom
+        // Mock ResCompany for factory company (required to prevent early return)
+        ResCompany mockFactoryCompany = new ResCompany(1, "Factory Company", 100, null);
+        when(odooClient.searchPartnerByCompanyId(anyInt())).thenReturn(mockFactoryCompany);
+
+        // Mock searchIdValueVariant - returns IDs for size and color variants
+        when(odooClient.searchProductAttributeValueByNameAndAttributeId(anyString(), anyInt())).thenReturn(mockAttributeValue);
+
+        // Mock searchByProductTemplateIdAndSizeAndColor - returns product variant ID for each color variant
+        when(odooClient.findProductVariant(anyInt(), anyList(), any())).thenReturn(mockProduct);
+
+        // Mock searchMaterialByCode - returns material IDs (so materials don't need to be created)
+        ProductProduct mockMaterial = ProductProduct.builder().id(300).build();
+        when(odooClient.searchProductByDefaultCodeAndCompanyId(anyString(), any())).thenReturn(mockMaterial);
+
+        // Mock searchBomByProductIdAndCompanyId - return null so new BOMs are created
+        when(odooClient.searchBomByProductIdAndCompanyId(anyInt(), anyInt())).thenReturn(null);
+
+        // Mock WorkCenter for SEWING operation
+        WorkCenter mockWorkCenter = WorkCenter.builder().id(1).name("Linea 1").company_id(2).build();
+        when(odooClient.searchWorkCenterByNameAndCompanyId(eq("Linea 1"), anyInt())).thenReturn(mockWorkCenter);
+
+        // Mock RoutingOperation for SEWING operation (called after BOM creation)
+        RoutingOperation mockRoutingOperation = RoutingOperation.builder()
+                .id(100)
+                .name("SEWING")
+                .workcenter_id(1)
+                .company_id(2)
+                .time_cycle(1.0)
+                .bom_id(500)
+                .build();
+        when(odooClient.searchOperationByNameAndBomId(eq("SEWING"), anyInt())).thenReturn(mockRoutingOperation);
+
+        // Mock searchBomById - returns BOM with bom_line_ids (list of integers for simplicity)
+        // Each BOM has 3 lines, so we need 3 line IDs per BOM
+        com.zuntex.cdc.odoo.model.Bom mockBom = com.zuntex.cdc.odoo.model.Bom.builder()
+                .id(500)
+                .product_id(200)
+                .product_tmpl_id(100)
+                .product_qty(1.0)
+                .bom_line_ids(java.util.Arrays.asList(1001, 1002, 1003)) // 3 BOM line IDs
+                .company_id(2)
+                .build();
+        when(odooClient.searchBomById(anyInt())).thenReturn(mockBom);
+
+        // Mock Bom creation
         when(odooClient.createBom(any(Bom.class))).thenReturn(500);
 
         //When
@@ -138,7 +185,7 @@ class CdcPostgresApplicationTests {
         // Mock ProductAttribute for size and color
         ProductAttribute mockSizeAttribute = ProductAttribute.builder().id(1).build();
         ProductAttribute mockColorAttribute = ProductAttribute.builder().id(2).build();
-        when(odooClient.searchProductAttributeByName("talla")).thenReturn(mockSizeAttribute);
+        when(odooClient.searchProductAttributeByName("size")).thenReturn(mockSizeAttribute);
         when(odooClient.searchProductAttributeByName("color")).thenReturn(mockColorAttribute);
         
         // Mock ProductAttributeValue for size and color variants
