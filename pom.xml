@@ -150,6 +150,13 @@
 			<artifactId>mssql-jdbc</artifactId>
 			<version>13.2.0.jre11</version>
 		</dependency>
+		
+		<!-- Dotenv Java for .env file support -->
+		<dependency>
+			<groupId>io.github.cdimascio</groupId>
+			<artifactId>dotenv-java</artifactId>
+			<version>3.0.0</version>
+		</dependency>
 	</dependencies>
 
 	<build>
