@@ -16,6 +16,8 @@ public record SupplierInfo(
         Integer company_id,
         @JsonDeserialize(using = OdooIdDeserializer.class)
         Integer product_tmpl_id,
+        @JsonDeserialize(using = OdooIdDeserializer.class)
+        Integer product_uom_id,  // Unit of measure (required field)
         Double price,
         Double min_qty,
         String date_start,  // Changed from Date to String
@@ -28,6 +30,6 @@ public record SupplierInfo(
      * Default constructor for Jackson deserialization
      */
     public SupplierInfo() {
-        this(null, null, null, null, null, null, null, null, null, null);
+        this(null, null, null, null, null, null, null, null, null, null, null);
     }
 }

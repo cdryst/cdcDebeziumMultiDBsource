@@ -54,7 +54,7 @@ public class OdooFenixService {
     public static final String MTO_ROUTE = "Replenish on Order (MTO)";
     //public static final String ZUNTEX_TO_TRANSIT = "Zuntex → Transit (to Texfor)";
     //public static final String TRANSIT_TO_TEXFOR = "Transit → Texfor (receive)";
-    //public static final String BUY_TEXFOR = "Buy Texfor";
+    public static final String BUY_ROUTE = "Buy";
     //public static final String BUY_ZUNTEX = "Buy Zuntex";
 
 
@@ -85,9 +85,15 @@ public class OdooFenixService {
             description = "Time taken for Odoo category creation operations",
             extraTags = {"operation", "create_category", "service", "cdc-postgres"})
     public Integer newCategoryThread(final String value) throws Exception {
+        // Search for 'Hilos' category to use as parent
+        val hilosCategory = odooClient.searchCategoryByNameAndCompanyId("Hilos", this.factoryId);
+        if (hilosCategory == null) {
+            throw new RuntimeException("'Hilos' category not found in Odoo. Please create the 'Hilos' category first.");
+        }
+        
         val category = Category.builder()
                 .name(value)
-                .parent_id(4) // HILOS
+                .parent_id(hilosCategory.id())
                 .build();
 
         return odooClient.createCategory(category);
@@ -119,7 +125,7 @@ public class OdooFenixService {
 
     public Integer newMaterialHilo(final String name, final Integer uomId,
                                    final Integer idCategoria, final String defaultCode, final Integer factoryId,
-                                   final Integer vendorId, final Integer mtoRoute, final Double weight)
+                                   final Integer vendorId, final Integer buyRoute, final Double weight)
             throws JsonRpcException, IllegalAccessException {
 
         val product = ProductTemplate.builder()
@@ -129,12 +135,13 @@ public class OdooFenixService {
                 .categ_id(idCategoria)
                 .default_code(defaultCode)
                 .company_id(factoryId)
-                .route_ids(List.of(mtoRoute))
+                .route_ids(List.of(buyRoute))
                 .is_storable(true)
                 .weight(weight)
                 .build();
 
-        odooClient.createProductTemplate(product);
+        // Create product template and capture the template ID
+        Integer productTemplateId = odooClient.createProductTemplate(product);
 
         val productVariant = odooClient.searchProductByDefaultCodeAndCompanyId(defaultCode, factoryId);
 
@@ -142,11 +149,12 @@ public class OdooFenixService {
             throw new RuntimeException("Failed to find ProductProduct variant for default_code: " + defaultCode + " after creating ProductTemplate");
         }
 
-        // Create supplier info record
+        // Create supplier info record using the template ID we just created
         SupplierInfo supplierInfo = SupplierInfo.builder()
                 .partner_id(vendorId)  // Use the partner ID from the company
                 .company_id(factoryId)
-                .product_tmpl_id(productVariant.product_tmpl_id())
+                .product_tmpl_id(productTemplateId)  // Use the template ID from creation, not from variant
+                .product_uom_id(uomId)  // Unit of measure (required field)
                 .price(1.0)  // Set a valid price (1.0 instead of 0.0)
                 .min_qty(1.0)  // Set minimum quantity to 1.0
                 .date_start(formatDateForOdoo(LocalDate.now()))  // Start date
@@ -497,11 +505,30 @@ public class OdooFenixService {
                     LOGGER.warn("MTO route not found in Odoo. Product may not have proper replenishment rules.");
                 }
 
+                // Search for "Producto Terminado" category by name
+                Integer productCategoryId = null;
+                val productCategory = odooClient.searchCategoryByNameAndCompanyId("Producto Terminado", this.factoryId);
+                if (productCategory != null) {
+                    productCategoryId = productCategory.id();
+                } else {
+                    LOGGER.warn("Product category 'Producto Terminado' not found. Product template creation may fail.");
+                    // Try to use default category (All / All) which typically has ID 1
+                    val defaultCategory = odooClient.searchCategoryByNameAndCompanyId("All", this.factoryId);
+                    if (defaultCategory != null) {
+                        productCategoryId = defaultCategory.id();
+                        LOGGER.info("Using default category 'All' (ID: {}) instead", productCategoryId);
+                    } else {
+                        // Last resort: use category ID 1 (standard Odoo default)
+                        productCategoryId = 1;
+                        LOGGER.warn("No category found, using default category ID 1. This may cause errors if the category doesn't exist.");
+                    }
+                }
+
                 // Create product template without companyId to make it visible to both companies (Odoo recommended approach)
                 val finishedProductTemplate = ProductTemplate.builder()
                         .name(styleName)
                         .type(CONSU)
-                        .categ_id(5) // Categoria: Producto Terminado
+                        .categ_id(productCategoryId) // Categoria: Producto Terminado (searched dynamically)
                         .uom_id(1)  // Unidad de medida: Unidad
                         .is_storable(true)
                         // Remove seller_ids - we'll create supplier info separately
@@ -522,6 +549,7 @@ public class OdooFenixService {
                         .partner_id(factoryPartnerId)  // Use the partner ID from the company
                         .company_id(this.apparelId)  // Apparel company context
                         .product_tmpl_id(productTemplateId)  // Product template ID
+                        .product_uom_id(1)  // Unit of measure: Unidad (same as product template)
                         .price(1.0)  // Set a valid price (1.0 instead of 0.0)
                         .min_qty(1.0)  // Set minimum quantity to 1.0
                         .date_start(formatDateForOdoo(LocalDate.now()))  // Start date
@@ -631,11 +659,11 @@ public class OdooFenixService {
 
                         Integer uomId = this.searchUnitOfMeasure(line.getMeasure());
 
-                        //Integer buyTexforRouteId = odooClient.searchRouteByName(BUY_TEXFOR);
-                        Integer mtoRouteId = odooClient.searchRouteByName(MTO_ROUTE);
+                        Integer buyRouteId = odooClient.searchRouteByName(BUY_ROUTE);
+                        //Integer mtoRouteId = odooClient.searchRouteByName(MTO_ROUTE);
 
                         idMaterialOdoo = this.newMaterialHilo(
-                                line.getName(), uomId, idCategoriaHilo, line.getDefaultCode(), this.factoryId, vendorId, mtoRouteId, line.getWeight());
+                                line.getName(), uomId, idCategoriaHilo, line.getDefaultCode(), this.factoryId, vendorId, buyRouteId, line.getWeight());
                     }
                 }
 
