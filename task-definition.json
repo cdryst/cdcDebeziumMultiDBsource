@@ -1,0 +1,42 @@
+{
+  "family": "cdc-service-f6e9fb06",
+  "containerDefinitions": [
+    {
+      "cpu": 2048,
+      "environment": [
+      ],
+      "essential": true,
+      "image": "hello-world:latest",
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "odoologgroup-51f2625",
+          "awslogs-region": "us-east-2",
+          "awslogs-stream-prefix": "odoologstream-0a90199"
+        }
+      },
+      "memory": 4096,
+      "mountPoints": [],
+      "name": "cdc-postgres-apparel",
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "hostPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "systemControls": [],
+      "volumesFrom": []
+    }
+  ],
+  "taskRoleArn": "arn:aws:iam::339365079467:role/ecsTaskExecutionRole",
+  "executionRoleArn": "arn:aws:iam::339365079467:role/ecsTaskExecutionRole",
+  "networkMode": "awsvpc",
+  "volumes": [],
+  "placementConstraints": [],
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "2048",
+  "memory": "4096"
+}
