@@ -1,5 +1,5 @@
 -- SQL Server 2022 Initialization Script
--- Create zuntex database and tables
+-- Create apparel database and tables
 
 -- Enable remote connections
 PRINT 'Enabling remote connections...'
@@ -14,14 +14,14 @@ RECONFIGURE
 PRINT 'CLR enabled successfully'
 GO
 
--- Create the zuntex database
+-- Create the apparel database
 BEGIN
-    CREATE DATABASE [zuntex]
+    CREATE DATABASE [apparel]
 END
 GO
 
--- Use the zuntex database
-USE [zuntex]
+-- Use the apparel database
+USE [apparel]
 GO
 
 -- Create CLIENTES table (referenced by foreign keys)
@@ -342,12 +342,12 @@ USE [master]
 GO
 
 BEGIN
-    CREATE LOGIN [cdc_user] WITH PASSWORD = 'cdc_password', DEFAULT_DATABASE = [zuntex], CHECK_EXPIRATION = OFF, CHECK_POLICY = OFF
+    CREATE LOGIN [cdc_user] WITH PASSWORD = 'cdc_password', DEFAULT_DATABASE = [apparel], CHECK_EXPIRATION = OFF, CHECK_POLICY = OFF
 END
 GO
 
--- Switch back to zuntex database for user creation
-USE [zuntex]
+-- Switch back to apparel database for user creation
+USE [apparel]
 GO
 
 BEGIN
@@ -369,8 +369,8 @@ BEGIN
 END
 GO
 
--- Switch back to zuntex database for CDC enablement
-USE [zuntex]
+-- Switch back to apparel database for CDC enablement
+USE [apparel]
 GO
 
 -- Enable CDC on the database
@@ -449,7 +449,7 @@ FROM cdc.change_tables ct
 ORDER BY ct.source_schema_name, ct.source_table_name
 GO
 
-use zuntex
+use apparel
 
 INSERT INTO dbo.CLIENTES (
     CLIENTE, NOMBRE, ACTIVO
@@ -523,7 +523,7 @@ INSERT INTO dbo.CORTES (
     TOTAL, FCORTE, FPROD, EXPORTADO, SECCION, BATCH
 ) VALUES (
              '1002530',           -- CORTE (10 chars) - matches the CORTES_S CORTE field
-             'THE NORTH FACE',       -- CLIENTE (20 chars) - matches CORTES_S
+             'TNF',       -- CLIENTE (20 chars) - matches CORTES_S
              'BUY2025123ABC',      -- CPO (20 chars) - matches CORTES_S
              'FPO Description for cutting order', -- FPO (200 chars) - matches CORTES_S
              'A8D2Q_CEDAR_F26_US',          -- ESTILO (20 chars) - matches CORTES_S

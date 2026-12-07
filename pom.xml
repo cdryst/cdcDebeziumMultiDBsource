@@ -8,11 +8,11 @@
 		<version>3.5.5</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.zuntex</groupId>
+	<groupId>com.apparel</groupId>
 	<artifactId>cdc</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>cdcPostgres</name>
-	<description>Project cdc Postgresql Zuntex</description>
+	<name>cdcDebeziumMultiDBsource</name>
+	<description>Debezium CDC from multiple database sources</description>
 	<url/>
 	<licenses>
 		<license/>

@@ -36,3 +36,9 @@ build/
 .java-version
 offsetStorage.dat
 offset.dat
+
+# Log files
+logs/
+*.log
+
+.DS_Store

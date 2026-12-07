@@ -1,6 +1,6 @@
 services:
   # odoo:
-  #   image: odoo:18.0
+  #   image: odoo:19.0
   #   depends_on:
   #     - postgres
   #   ports:
@@ -8,18 +8,18 @@ services:
   #   volumes:
   #     - odoo-data:/var/lib/odoo
   #     - ./custom-addons:/mnt/extra-addons
-  #     - ./init-scripts/odoo-setup.sh:/usr/local/bin/odoo-setup.sh
+  #     - ./odoo-local.conf:/etc/odoo/odoo.conf
   #   networks:
   #     - cdc-network
   #   environment:
   #     - ODOO_MODULES=product,sale,mrp,stock,purchase
   #     - ODOO_DB=odoo
-  #     - ODOO_DB_HOST=postgres
-  #     - ODOO_DB_PORT=5432
-  #     - ODOO_DB_USER=cdc_user
-  #     - ODOO_DB_PASSWORD=cdc_password
+  #     - HOST=postgres
+  #     - PORT=5432
+  #     - USER=cdc_user
+  #     - PASSWORD=cdc_password
   #     - ODOO_ADMIN_PASSWORD=admin
-  #   entrypoint: ["/bin/bash", "/usr/local/bin/odoo-setup.sh"]
+  #   # entrypoint: ["/bin/bash", "/usr/local/bin/odoo-setup.sh"]
   postgres:
     image: postgres:16
     container_name: cdc-postgres
